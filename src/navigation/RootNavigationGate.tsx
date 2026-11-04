@@ -3,6 +3,7 @@ import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
 import { useData } from '../context/DataContext';
 import { colors } from '../constants/theme';
+import { monthKey } from '../utils/format';
 
 /**
  * Renders nothing visible once ready; while data is loading it shows a
@@ -10,7 +11,7 @@ import { colors } from '../constants/theme';
  * effect below runs.
  */
 export function RootNavigationGate() {
-  const { setupComplete, loading } = useData();
+  const { setupComplete, loading, limitsReviewedMonth } = useData();
   const router = useRouter();
   const segments = useSegments();
 
@@ -18,14 +19,18 @@ export function RootNavigationGate() {
     if (loading) return;
     const group: string | undefined = segments[0];
     const inSetup = group === 'setup';
+    const inMonthlyReview = group === 'monthly-review';
+    const needsMonthlyReview = setupComplete && limitsReviewedMonth !== monthKey(new Date());
     const inApp = group === '(tabs)' || group === 'add' || group === 'limits' || group === 'accounts';
 
     if (!setupComplete && !inSetup) {
       router.replace('/setup');
-    } else if (setupComplete && !inApp) {
+    } else if (setupComplete && needsMonthlyReview && !inMonthlyReview) {
+      router.replace('/monthly-review');
+    } else if (setupComplete && !needsMonthlyReview && !inApp) {
       router.replace('/(tabs)');
     }
-  }, [loading, setupComplete, segments, router]);
+  }, [loading, setupComplete, limitsReviewedMonth, segments, router]);
 
   if (!loading) return null;
 

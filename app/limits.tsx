@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,19 +8,15 @@ import { TextField } from '../src/components/TextField';
 import { CategoryAvatar } from '../src/components/CategoryAvatar';
 import { colors, radii, shadow, LIMIT_STEP } from '../src/constants/theme';
 import { categoryColor, categorySoft } from '../src/utils/oklch';
-import { fmt, fmtArs, monthKey as monthKeyOf } from '../src/utils/format';
+import { fmt, fmtArs } from '../src/utils/format';
 import { accountBalance, categoryInitial, overallLimit } from '../src/utils/derived';
 
 export default function LimitsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { categories, limits, accounts, transactions, setLimit, addTransaction, markLimitsReviewed } = useData();
+  const { categories, limits, accounts, transactions, setLimit, addTransaction } = useData();
   const { showToast } = useToast();
   const overall = useMemo(() => overallLimit(limits), [limits]);
-
-  useEffect(() => {
-    markLimitsReviewed(monthKeyOf(new Date()));
-  }, [markLimitsReviewed]);
 
   // Keyed by account id, empty/absent = "not checked yet" (shows the app's
   // computed balance as a placeholder rather than a value, so an untouched

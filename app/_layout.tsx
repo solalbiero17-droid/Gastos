@@ -47,6 +47,7 @@ export default function RootLayout() {
               <RootNavigationGate />
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.appBg } }}>
                 <Stack.Screen name="setup" />
+                <Stack.Screen name="monthly-review" options={{ gestureEnabled: false }} />
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="add" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="limits" options={{ animation: 'slide_from_right' }} />
