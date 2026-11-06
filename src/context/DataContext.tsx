@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { readJson, writeJson, StorageKeys } from '../storage';
-import type { Account, Category, Goal, Limits, Transaction } from '../types';
+import type { Account, Category, Goal, Limits, PlannedExpense, Transaction } from '../types';
 import { DEFAULT_CATEGORY_LIMIT, DEFAULT_WARN_THRESHOLD, NEW_CATEGORY_HUES } from '../constants/theme';
 import { monthKey } from '../utils/format';
 import { accountDelta } from '../utils/derived';
@@ -54,6 +54,7 @@ interface DataContextValue {
   limits: Limits;
   transactions: Transaction[];
   goals: Goal[];
+  plannedExpenses: PlannedExpense[];
   completeSetup: (accounts: Account[], categories: Category[], limits: Limits) => Promise<void>;
   addCategory: (name: string) => Promise<void>;
   removeCategory: (id: string) => Promise<void>;
@@ -63,6 +64,9 @@ interface DataContextValue {
   addTransaction: (tx: Omit<Transaction, 'id'>) => Promise<void>;
   addGoal: (name: string, target: number) => Promise<void>;
   contributeToGoal: (goalId: string, amount: number) => Promise<void>;
+  addPlannedExpense: (plan: Omit<PlannedExpense, 'id' | 'createdAt'>) => Promise<void>;
+  removePlannedExpense: (id: string) => Promise<void>;
+  confirmPlannedExpense: (id: string, finalAmount: number) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -73,19 +77,22 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [config, setConfig] = useState<ConfigDoc>(EMPTY_CONFIG);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [plannedExpenses, setPlannedExpenses] = useState<PlannedExpense[]>([]);
 
   useEffect(() => {
     (async () => {
-      const [p, c, t, g] = await Promise.all([
+      const [p, c, t, g, pe] = await Promise.all([
         readJson(StorageKeys.profile, DEFAULT_PROFILE),
         readJson(StorageKeys.config, EMPTY_CONFIG),
         readJson(StorageKeys.transactions, [] as Transaction[]),
         readJson(StorageKeys.goals, [] as Goal[]),
+        readJson(StorageKeys.plannedExpenses, [] as PlannedExpense[]),
       ]);
       setProfile(p);
       setConfig(c);
       setTransactions(t);
       setGoals(g);
+      setPlannedExpenses(pe);
       setLoading(false);
     })();
   }, []);
@@ -101,6 +108,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       limits: config.limits,
       transactions,
       goals,
+      plannedExpenses,
       completeSetup: async (accounts, categories, limits) => {
         const nextConfig = { accounts, categories, limits };
         const nextProfile: ProfileDoc = {
@@ -173,8 +181,42 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         setGoals(next);
         await writeJson(StorageKeys.goals, next);
       },
+      addPlannedExpense: async (plan) => {
+        const next = [...plannedExpenses, { ...plan, id: 'p' + Date.now(), createdAt: Date.now() }];
+        setPlannedExpenses(next);
+        await writeJson(StorageKeys.plannedExpenses, next);
+      },
+      removePlannedExpense: async (id) => {
+        const next = plannedExpenses.filter((p) => p.id !== id);
+        setPlannedExpenses(next);
+        await writeJson(StorageKeys.plannedExpenses, next);
+      },
+      confirmPlannedExpense: async (id, finalAmount) => {
+        const plan = plannedExpenses.find((p) => p.id === id);
+        if (!plan) return;
+        const nextTransactions = [
+          ...transactions,
+          {
+            id: 't' + Date.now(),
+            type: 'gasto' as const,
+            currency: plan.currency,
+            categoryId: plan.categoryId,
+            accountId: plan.accountId,
+            amount: finalAmount,
+            note: plan.description,
+            createdAt: Date.now(),
+          },
+        ];
+        const nextPlans = plannedExpenses.filter((p) => p.id !== id);
+        setTransactions(nextTransactions);
+        setPlannedExpenses(nextPlans);
+        await Promise.all([
+          writeJson(StorageKeys.transactions, nextTransactions),
+          writeJson(StorageKeys.plannedExpenses, nextPlans),
+        ]);
+      },
     }),
-    [loading, profile, config, transactions, goals]
+    [loading, profile, config, transactions, goals, plannedExpenses]
   );
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

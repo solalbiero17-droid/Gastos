@@ -7,17 +7,91 @@ import { useToast } from '../../src/context/ToastContext';
 import { Toast, AlertBanner } from '../../src/components/Toast';
 import { ProgressBar } from '../../src/components/ProgressBar';
 import { CategoryAvatar } from '../../src/components/CategoryAvatar';
+import { TextField } from '../../src/components/TextField';
 import { colors, radii, shadow } from '../../src/constants/theme';
 import { categoryColor, categorySoft } from '../../src/utils/oklch';
-import { fmtArs, fmtSigned, monthTitle } from '../../src/utils/format';
+import { fmt, fmtArs, fmtSigned, monthTitle } from '../../src/utils/format';
 import { monthKey as monthKeyOf } from '../../src/utils/format';
 import { categoryInitial, categoryViews, overallLimit, spentByCategory, spentTotalForMonth } from '../../src/utils/derived';
+import type { Account, Category, PlannedExpense } from '../../src/types';
+
+function PlannedExpenseCard({
+  plan,
+  account,
+  category,
+  onConfirm,
+  onRemove,
+}: {
+  plan: PlannedExpense;
+  account: Account | undefined;
+  category: Category | null;
+  onConfirm: (id: string, amount: number) => void;
+  onRemove: (id: string) => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [amountStr, setAmountStr] = useState(String(plan.amount));
+
+  const color = category ? categoryColor(category.hue) : colors.secondary;
+  const soft = category ? categorySoft(category.hue) : colors.pageBg;
+
+  return (
+    <View style={[styles.planCard, shadow.card]}>
+      <View style={styles.planRow}>
+        <View style={styles.planLeft}>
+          <CategoryAvatar initial={category ? categoryInitial(category.name) : '$'} color={color} soft={soft} />
+          <View style={{ flexShrink: 1 }}>
+            <Text style={styles.planDesc}>{plan.description}</Text>
+            <Text style={styles.planSub}>
+              {account?.name ?? ''}
+              {category ? ` · ${category.name}` : ''}
+            </Text>
+          </View>
+        </View>
+        <Text style={styles.planAmount}>{fmt(plan.amount, plan.currency)}</Text>
+      </View>
+
+      {confirming ? (
+        <View style={styles.planConfirmBlock}>
+          <TextField
+            value={amountStr}
+            onChangeText={(v) => setAmountStr(v.replace(/[^\d]/g, ''))}
+            keyboardType="numeric"
+            align="center"
+            bg={colors.appBg}
+            style={styles.planConfirmInput}
+          />
+          <View style={styles.planActions}>
+            <Pressable onPress={() => setConfirming(false)} style={styles.planCancelLink}>
+              <Text style={styles.planCancelLinkLabel}>Cancelar</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => onConfirm(plan.id, parseInt(amountStr || '0', 10) || plan.amount)}
+              style={styles.planConfirmButton}
+            >
+              <Text style={styles.planConfirmButtonLabel}>Confirmar gasto</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <View style={styles.planActions}>
+          <Pressable onPress={() => onRemove(plan.id)} style={styles.planRemoveButton}>
+            <Text style={styles.planRemoveLabel}>✕</Text>
+          </Pressable>
+          <Pressable onPress={() => setConfirming(true)} style={styles.planConfirmButton}>
+            <Text style={styles.planConfirmButtonLabel}>Confirmar</Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
+}
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { categories, limits, transactions, warnThreshold } = useData();
-  const { toast } = useToast();
+  const { categories, limits, transactions, warnThreshold, accounts, plannedExpenses, confirmPlannedExpense, removePlannedExpense } =
+    useData();
+  const { toast, showToast } = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const currentMonth = useMemo(() => monthKeyOf(new Date()), []);
@@ -121,6 +195,36 @@ export default function HomeScreen() {
           );
         })}
       </View>
+
+      <View style={styles.sectionHeaderRow}>
+        <Text style={styles.sectionTitle}>Gastos planeados</Text>
+        <Pressable onPress={() => router.push('/plan')} style={styles.addPlanButton}>
+          <Text style={styles.addPlanButtonLabel}>+ Agregar</Text>
+        </Pressable>
+      </View>
+      {plannedExpenses.length === 0 ? (
+        <Text style={styles.emptyPlanText}>
+          Anotá acá los gastos que sabés que vas a tener (ej: alquiler, cuota) y confirmalos cuando los pagues.
+        </Text>
+      ) : (
+        <View style={{ gap: 10 }}>
+          {plannedExpenses.map((p) => (
+            <PlannedExpenseCard
+              key={p.id}
+              plan={p}
+              account={accounts.find((a) => a.id === p.accountId)}
+              category={p.categoryId ? categories.find((c) => c.id === p.categoryId) ?? null : null}
+              onConfirm={async (id, amount) => {
+                await confirmPlannedExpense(id, amount);
+                showToast(`Gasto de ${fmtArs(amount)} confirmado.`);
+              }}
+              onRemove={async (id) => {
+                await removePlannedExpense(id);
+              }}
+            />
+          ))}
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -253,6 +357,111 @@ const styles = StyleSheet.create({
   catSpentLine: {
     fontSize: 11,
     fontFamily: 'Nunito_600SemiBold',
+    color: colors.secondary,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  addPlanButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: radii.pill,
+    backgroundColor: colors.divider,
+  },
+  addPlanButtonLabel: {
+    fontSize: 12.5,
+    fontFamily: 'Nunito_800ExtraBold',
+    color: colors.ink,
+  },
+  emptyPlanText: {
+    fontSize: 12.5,
+    fontFamily: 'Nunito_600SemiBold',
+    color: colors.secondary,
+    lineHeight: 17,
+  },
+  planCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    padding: 14,
+    gap: 10,
+  },
+  planRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+  },
+  planLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  planDesc: {
+    fontSize: 14,
+    fontFamily: 'Nunito_800ExtraBold',
+    color: colors.ink,
+  },
+  planSub: {
+    fontSize: 11.5,
+    fontFamily: 'Nunito_600SemiBold',
+    color: colors.secondary,
+  },
+  planAmount: {
+    fontSize: 15,
+    fontFamily: 'Nunito_900Black',
+    color: colors.secondary,
+  },
+  planActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 8,
+  },
+  planRemoveButton: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: colors.divider,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 'auto',
+  },
+  planRemoveLabel: {
+    fontSize: 12,
+    fontFamily: 'Nunito_900Black',
+    color: colors.secondary,
+  },
+  planConfirmButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: radii.pill,
+    backgroundColor: colors.ink,
+  },
+  planConfirmButtonLabel: {
+    fontSize: 12.5,
+    fontFamily: 'Nunito_800ExtraBold',
+    color: '#fff',
+  },
+  planConfirmBlock: {
+    gap: 8,
+  },
+  planConfirmInput: {
+    fontSize: 15,
+    fontFamily: 'Nunito_800ExtraBold',
+  },
+  planCancelLink: {
+    marginRight: 'auto',
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+  },
+  planCancelLinkLabel: {
+    fontSize: 12.5,
+    fontFamily: 'Nunito_800ExtraBold',
     color: colors.secondary,
   },
 });

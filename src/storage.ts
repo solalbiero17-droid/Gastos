@@ -20,5 +20,6 @@ export const StorageKeys = {
   config: 'config',
   transactions: 'transactions',
   goals: 'goals',
+  plannedExpenses: 'plannedExpenses',
   exchangeRate: 'exchangeRate',
 } as const;

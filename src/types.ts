@@ -48,6 +48,20 @@ export interface Goal {
   hue: number;
 }
 
+/** A gasto you know is coming but hasn't happened yet — doesn't touch any
+ * balance or spending total until confirmed, which turns it into a real
+ * Transaction and removes it from this list. */
+export interface PlannedExpense {
+  id: string;
+  description: string;
+  amount: number;
+  currency: Currency;
+  /** Category id — only set for ARS planned expenses, same as Transaction. */
+  categoryId: string | null;
+  accountId: string;
+  createdAt: number;
+}
+
 export type Limits = Record<string, number>;
 
 export interface UserProfile {
