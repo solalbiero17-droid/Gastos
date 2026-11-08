@@ -1,0 +1,261 @@
+import React, { useMemo } from 'react';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useData } from '../../src/context/DataContext';
+import { DualProgressBar } from '../../src/components/ProgressBar';
+import { CategoryAvatar } from '../../src/components/CategoryAvatar';
+import { colors, radii, shadow } from '../../src/constants/theme';
+import { categoryColor, categorySoft } from '../../src/utils/oklch';
+import { fmtArs, fmtSigned, monthKey as monthKeyOf } from '../../src/utils/format';
+import {
+  categoryInitial,
+  overallLimit,
+  plannedByCategory,
+  plannedTotal,
+  spentByCategory,
+  spentTotalForMonth,
+} from '../../src/utils/derived';
+
+export default function PlanificarScreen() {
+  const insets = useSafeAreaInsets();
+  const { categories, accounts, limits, transactions, plannedExpenses } = useData();
+
+  const currentMonth = useMemo(() => monthKeyOf(new Date()), []);
+  const spent = useMemo(() => spentByCategory(transactions, currentMonth), [transactions, currentMonth]);
+  const totalSpent = useMemo(() => spentTotalForMonth(transactions, currentMonth), [transactions, currentMonth]);
+  const plannedByCat = useMemo(() => plannedByCategory(plannedExpenses), [plannedExpenses]);
+  const totalPlanned = useMemo(() => plannedTotal(plannedExpenses), [plannedExpenses]);
+  const overall = useMemo(() => overallLimit(limits), [limits]);
+
+  const projectedTotal = totalSpent + totalPlanned;
+  const projectedRemaining = overall - projectedTotal;
+  const spentPct = overall ? Math.min(1, totalSpent / overall) : 0;
+  const plannedPct = overall ? Math.min(1, totalPlanned / overall) : 0;
+
+  const accById = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, a])), [accounts]);
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.appBg }}
+      contentContainerStyle={[styles.container, { paddingTop: insets.top + 16 }]}
+    >
+      <Text style={styles.title}>Planificar</Text>
+      <Text style={styles.subtitle}>Así quedaría el mes si confirmás todos tus gastos planeados.</Text>
+
+      <View style={styles.darkCard}>
+        <View style={styles.darkCardTop}>
+          <Text style={styles.darkCardLabel}>Te quedaría</Text>
+          <Text style={styles.darkCardLimit}>Límite {fmtArs(overall)}</Text>
+        </View>
+        <Text style={[styles.remaining, { color: projectedRemaining < 0 ? colors.redLight : '#fff' }]}>
+          {fmtSigned(projectedRemaining, 'ARS')}
+        </Text>
+        <DualProgressBar pct={spentPct} projPct={plannedPct} color={colors.ok} height={10} />
+        <Text style={styles.spentLine}>
+          Ya gastaste {fmtArs(totalSpent)} · tenés planeados {fmtArs(totalPlanned)}
+        </Text>
+      </View>
+
+      {totalPlanned === 0 ? (
+        <Text style={styles.emptyText}>
+          Todavía no anotaste gastos planeados. Agregalos desde Inicio para ver acá cómo te quedaría el mes.
+        </Text>
+      ) : (
+        <>
+          <Text style={styles.sectionTitle}>Por categoría</Text>
+          <View style={styles.grid}>
+            {categories.map((c) => {
+              const sp = spent[c.id] || 0;
+              const pl = plannedByCat[c.id] || 0;
+              const lim = limits[c.id] ?? 0;
+              const projRemaining = lim - sp - pl;
+              const spPct = lim ? Math.min(1, sp / lim) : 0;
+              const plPct = lim ? Math.min(1, pl / lim) : 0;
+              const color = categoryColor(c.hue);
+              const soft = categorySoft(c.hue);
+              if (pl === 0) return null;
+              return (
+                <View key={c.id} style={[styles.catCard, shadow.card]}>
+                  <View style={styles.catCardHeader}>
+                    <CategoryAvatar initial={categoryInitial(c.name)} color={color} soft={soft} />
+                    <Text style={styles.catName}>{c.name}</Text>
+                  </View>
+                  <Text style={[styles.catRemaining, { color: projRemaining < 0 ? colors.red : colors.ink }]}>
+                    {fmtSigned(projRemaining, 'ARS')}
+                  </Text>
+                  <DualProgressBar pct={spPct} projPct={plPct} color={color} />
+                  <Text style={styles.catSpentLine}>
+                    {fmtArs(sp)} gastado + {fmtArs(pl)} planeado de {fmtArs(lim)}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+
+          <Text style={styles.sectionTitle}>Tus gastos planeados</Text>
+          <View style={[styles.card, shadow.card]}>
+            {plannedExpenses.map((p, i) => {
+              const cat = p.categoryId ? categories.find((c) => c.id === p.categoryId) ?? null : null;
+              const acc = accById[p.accountId];
+              return (
+                <View key={p.id} style={[styles.planRow, i === plannedExpenses.length - 1 && styles.planRowLast]}>
+                  <View style={styles.planRowLeft}>
+                    <CategoryAvatar
+                      initial={cat ? categoryInitial(cat.name) : '$'}
+                      color={cat ? categoryColor(cat.hue) : colors.secondary}
+                      soft={cat ? categorySoft(cat.hue) : colors.pageBg}
+                      size={26}
+                      radius={8}
+                      fontSize={12}
+                    />
+                    <View style={{ flexShrink: 1 }}>
+                      <Text style={styles.planDesc}>{p.description}</Text>
+                      <Text style={styles.planSub}>
+                        {acc?.name ?? ''}
+                        {cat ? ` · ${cat.name}` : ''}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.planAmount}>{fmtArs(p.amount)}</Text>
+                </View>
+              );
+            })}
+          </View>
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+    gap: 16,
+  },
+  title: {
+    fontSize: 24,
+    fontFamily: 'Nunito_900Black',
+    color: colors.ink,
+  },
+  subtitle: {
+    fontSize: 13,
+    fontFamily: 'Nunito_600SemiBold',
+    color: colors.secondary,
+    marginTop: -10,
+  },
+  darkCard: {
+    backgroundColor: colors.ink,
+    borderRadius: radii.cardLg,
+    padding: 20,
+    gap: 10,
+  },
+  darkCardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+  },
+  darkCardLabel: {
+    fontSize: 13,
+    fontFamily: 'Nunito_700Bold',
+    color: colors.white65,
+  },
+  darkCardLimit: {
+    fontSize: 12,
+    fontFamily: 'Nunito_600SemiBold',
+    color: colors.white50,
+  },
+  remaining: {
+    fontSize: 36,
+    fontFamily: 'Nunito_900Black',
+    letterSpacing: -0.5,
+  },
+  spentLine: {
+    fontSize: 12.5,
+    fontFamily: 'Nunito_600SemiBold',
+    color: colors.white55,
+  },
+  emptyText: {
+    fontSize: 12.5,
+    fontFamily: 'Nunito_600SemiBold',
+    color: colors.secondary,
+    lineHeight: 17,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontFamily: 'Nunito_800ExtraBold',
+    color: colors.ink,
+    marginTop: 2,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  catCard: {
+    width: '47.5%',
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    padding: 14,
+    gap: 8,
+  },
+  catCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  catName: {
+    fontSize: 13.5,
+    fontFamily: 'Nunito_800ExtraBold',
+    color: colors.ink,
+    flexShrink: 1,
+  },
+  catRemaining: {
+    fontSize: 19,
+    fontFamily: 'Nunito_900Black',
+  },
+  catSpentLine: {
+    fontSize: 11,
+    fontFamily: 'Nunito_600SemiBold',
+    color: colors.secondary,
+  },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    paddingHorizontal: 16,
+  },
+  planRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+  },
+  planRowLast: {
+    borderBottomWidth: 0,
+  },
+  planRowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  planDesc: {
+    fontSize: 13.5,
+    fontFamily: 'Nunito_800ExtraBold',
+    color: colors.ink,
+  },
+  planSub: {
+    fontSize: 11.5,
+    fontFamily: 'Nunito_600SemiBold',
+    color: colors.secondary,
+  },
+  planAmount: {
+    fontSize: 14,
+    fontFamily: 'Nunito_900Black',
+    color: colors.secondary,
+  },
+});

@@ -1,4 +1,4 @@
-import type { Account, Category, Goal, Limits, Transaction } from '../types';
+import type { Account, Category, Goal, Limits, PlannedExpense, Transaction } from '../types';
 import { categoryColor, colors } from '../constants/theme';
 import { monthKey as monthKeyOf, monthKeyToDate } from './format';
 
@@ -22,6 +22,22 @@ export function spentTotalForMonth(transactions: Transaction[], month: string, c
   return transactions
     .filter((t) => t.type === 'gasto' && t.currency === currency && monthKeyOf(new Date(t.createdAt)) === month)
     .reduce((sum, t) => sum + t.amount, 0);
+}
+
+/** Same shape as spentByCategory, but for gastos that haven't happened yet —
+ * lets the Planificar tab project what each category would look like if
+ * every planned expense were confirmed as-is. */
+export function plannedByCategory(planned: PlannedExpense[]): Record<string, number> {
+  const map: Record<string, number> = {};
+  for (const p of planned) {
+    if (p.currency !== 'ARS' || !p.categoryId) continue;
+    map[p.categoryId] = (map[p.categoryId] || 0) + p.amount;
+  }
+  return map;
+}
+
+export function plannedTotal(planned: PlannedExpense[]): number {
+  return planned.filter((p) => p.currency === 'ARS').reduce((sum, p) => sum + p.amount, 0);
 }
 
 export function overallLimit(limits: Limits): number {

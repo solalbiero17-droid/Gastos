@@ -7,6 +7,7 @@ import { colors } from '../constants/theme';
 const LABELS: Record<string, string> = {
   index: 'Inicio',
   activity: 'Actividad',
+  planificar: 'Planificar',
   stats: 'Resumen',
   goals: 'Metas',
 };
@@ -40,7 +41,7 @@ export function TabBar({ state, navigation }: TabBarProps) {
     );
   };
 
-  const left = state.routes.filter((r) => r.name === 'index' || r.name === 'activity');
+  const left = state.routes.filter((r) => r.name === 'index' || r.name === 'activity' || r.name === 'planificar');
   const right = state.routes.filter((r) => r.name === 'stats' || r.name === 'goals');
 
   return (
