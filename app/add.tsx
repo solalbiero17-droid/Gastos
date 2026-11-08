@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useData } from '../src/context/DataContext';
 import { useToast } from '../src/context/ToastContext';
@@ -19,20 +19,33 @@ const DISCOUNTS = [0, 10, 20, 30, 50];
 export default function AddScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { categories, accounts, limits, transactions, addTransaction } = useData();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { categories, accounts, limits, transactions, addTransaction, updateTransaction, removeTransaction } = useData();
   const { showToast } = useToast();
   const { rate, error: rateError, refresh: refreshRate } = useExchangeRate();
 
-  const [type, setType] = useState<TxType>('gasto');
-  const [currency, setCurrency] = useState<Currency>('ARS');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
-  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
-  const [discount, setDiscount] = useState(0);
-  const [amountStr, setAmountStr] = useState('');
+  const existingTx = useMemo(() => transactions.find((t) => t.id === id), [transactions, id]);
+  const isEditing = !!existingTx;
 
-  const [fromAccountId, setFromAccountId] = useState<string | null>(null);
-  const [toAccountId, setToAccountId] = useState<string | null>(null);
-  const [rateOverride, setRateOverride] = useState('');
+  const [type, setType] = useState<TxType>(existingTx?.type ?? 'gasto');
+  const [currency, setCurrency] = useState<Currency>(existingTx?.currency ?? 'ARS');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(existingTx?.categoryId ?? null);
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
+    existingTx && existingTx.type !== 'transferencia' ? existingTx.accountId : null
+  );
+  const [discount, setDiscount] = useState(existingTx?.discount ?? 0);
+  const [amountStr, setAmountStr] = useState(existingTx ? String(existingTx.amount) : '');
+
+  const [fromAccountId, setFromAccountId] = useState<string | null>(
+    existingTx?.type === 'transferencia' ? existingTx.accountId : null
+  );
+  const [toAccountId, setToAccountId] = useState<string | null>(
+    existingTx?.type === 'transferencia' ? existingTx.toAccountId ?? null : null
+  );
+  const [rateOverride, setRateOverride] = useState(
+    existingTx?.type === 'transferencia' && existingTx.exchangeRate ? String(existingTx.exchangeRate) : ''
+  );
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const accountsForCurrency = useMemo(() => accounts.filter((a) => a.currency === currency), [accounts, currency]);
 
@@ -111,11 +124,12 @@ export default function AddScreen() {
 
   const handleConfirm = async () => {
     if (!canConfirm) return;
+    const createdAt = existingTx?.createdAt ?? Date.now();
 
     if (isTransfer) {
       if (!fromAccount || !toAccount) return;
-      await addTransaction({
-        type: 'transferencia',
+      const payload = {
+        type: 'transferencia' as const,
         currency: fromAccount.currency,
         categoryId: null,
         accountId: fromAccount.id,
@@ -124,9 +138,15 @@ export default function AddScreen() {
         toAmount,
         exchangeRate: needsConversion ? effectiveRate : undefined,
         note: 'Transferencia',
-        createdAt: Date.now(),
-      });
-      showToast(`Transferiste ${fmt(amount, fromAccount.currency)} de ${fromAccount.name} a ${toAccount.name}.`);
+        createdAt,
+      };
+      if (isEditing) {
+        await updateTransaction(existingTx!.id, payload);
+        showToast('Transferencia actualizada.');
+      } else {
+        await addTransaction(payload);
+        showToast(`Transferiste ${fmt(amount, fromAccount.currency)} de ${fromAccount.name} a ${toAccount.name}.`);
+      }
       goHome();
       return;
     }
@@ -142,7 +162,7 @@ export default function AddScreen() {
         : selectedCategory!.name
       : 'Ingreso';
 
-    await addTransaction({
+    const payload = {
       type,
       currency,
       categoryId: isUsd ? null : selectedCategoryId,
@@ -150,17 +170,30 @@ export default function AddScreen() {
       amount: finalAmount,
       note,
       discount: showCats && discount > 0 ? discount : undefined,
-      createdAt: Date.now(),
-    });
+      createdAt,
+    };
 
-    const amtTxt = fmt(finalAmount, currency);
-    showToast(
-      isGasto
-        ? isUsd
-          ? `Gasto de ${amtTxt} anotado.`
-          : `Gasto de ${amtTxt} en ${selectedCategory!.name} anotado.`
-        : `Ingreso de ${amtTxt} registrado.`
-    );
+    if (isEditing) {
+      await updateTransaction(existingTx!.id, payload);
+      showToast('Movimiento actualizado.');
+    } else {
+      await addTransaction(payload);
+      const amtTxt = fmt(finalAmount, currency);
+      showToast(
+        isGasto
+          ? isUsd
+            ? `Gasto de ${amtTxt} anotado.`
+            : `Gasto de ${amtTxt} en ${selectedCategory!.name} anotado.`
+          : `Ingreso de ${amtTxt} registrado.`
+      );
+    }
+    goHome();
+  };
+
+  const handleDelete = async () => {
+    if (!existingTx) return;
+    await removeTransaction(existingTx.id);
+    showToast('Movimiento eliminado.');
     goHome();
   };
 
@@ -172,7 +205,7 @@ export default function AddScreen() {
             <Pressable onPress={goHome} style={styles.backButton}>
               <Text style={styles.backIcon}>←</Text>
             </Pressable>
-            <Text style={styles.title}>Nuevo movimiento</Text>
+            <Text style={styles.title}>{isEditing ? 'Editar movimiento' : 'Nuevo movimiento'}</Text>
           </View>
           <Pressable onPress={goHome}>
             <Text style={styles.cancel}>Cancelar</Text>
@@ -368,11 +401,29 @@ export default function AddScreen() {
         <View style={styles.bottomBlock}>
           <NumericKeypad onKeyPress={handleKey} />
           <PrimaryButton
-            label={isTransfer ? 'Transferir' : isGasto ? 'Agregar gasto' : 'Agregar ingreso'}
+            label={isEditing ? 'Guardar cambios' : isTransfer ? 'Transferir' : isGasto ? 'Agregar gasto' : 'Agregar ingreso'}
             onPress={handleConfirm}
             disabled={!canConfirm}
             bg={isTransfer ? colors.violet : undefined}
           />
+          {isEditing && !confirmingDelete && (
+            <Pressable onPress={() => setConfirmingDelete(true)} style={styles.deleteLink}>
+              <Text style={styles.deleteLinkLabel}>Eliminar movimiento</Text>
+            </Pressable>
+          )}
+          {isEditing && confirmingDelete && (
+            <View style={styles.deleteConfirmBox}>
+              <Text style={styles.deleteConfirmText}>¿Eliminar este movimiento? No se puede deshacer.</Text>
+              <View style={styles.deleteConfirmRow}>
+                <Pressable onPress={() => setConfirmingDelete(false)} style={styles.deleteCancelButton}>
+                  <Text style={styles.deleteCancelLabel}>Cancelar</Text>
+                </Pressable>
+                <Pressable onPress={handleDelete} style={styles.deleteConfirmButton}>
+                  <Text style={styles.deleteConfirmButtonLabel}>Eliminar</Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -569,5 +620,54 @@ const styles = StyleSheet.create({
     marginTop: 'auto',
     gap: 10,
     paddingTop: 12,
+  },
+  deleteLink: {
+    alignItems: 'center',
+    paddingVertical: 6,
+  },
+  deleteLinkLabel: {
+    fontSize: 13,
+    fontFamily: 'Nunito_800ExtraBold',
+    color: colors.redSoftText,
+  },
+  deleteConfirmBox: {
+    backgroundColor: colors.redSoft,
+    borderRadius: 14,
+    padding: 14,
+    gap: 10,
+  },
+  deleteConfirmText: {
+    fontSize: 12.5,
+    fontFamily: 'Nunito_700Bold',
+    color: colors.redSoftText,
+    textAlign: 'center',
+  },
+  deleteConfirmRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  deleteCancelButton: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+  },
+  deleteCancelLabel: {
+    fontSize: 13,
+    fontFamily: 'Nunito_800ExtraBold',
+    color: colors.ink,
+  },
+  deleteConfirmButton: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: colors.red,
+    alignItems: 'center',
+  },
+  deleteConfirmButtonLabel: {
+    fontSize: 13,
+    fontFamily: 'Nunito_800ExtraBold',
+    color: '#fff',
   },
 });

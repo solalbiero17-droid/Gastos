@@ -62,6 +62,8 @@ interface DataContextValue {
   setAccountBalance: (accountId: string, currentBalance: number) => Promise<void>;
   markLimitsReviewed: (month: string) => Promise<void>;
   addTransaction: (tx: Omit<Transaction, 'id'>) => Promise<void>;
+  updateTransaction: (id: string, tx: Omit<Transaction, 'id'>) => Promise<void>;
+  removeTransaction: (id: string) => Promise<void>;
   addGoal: (name: string, target: number) => Promise<void>;
   contributeToGoal: (goalId: string, amount: number) => Promise<void>;
   addPlannedExpense: (plan: Omit<PlannedExpense, 'id' | 'createdAt'>) => Promise<void>;
@@ -166,6 +168,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       },
       addTransaction: async (tx) => {
         const next = [...transactions, { ...tx, id: 't' + Date.now() }];
+        setTransactions(next);
+        await writeJson(StorageKeys.transactions, next);
+      },
+      updateTransaction: async (id, tx) => {
+        const next = transactions.map((t) => (t.id === id ? { ...tx, id } : t));
+        setTransactions(next);
+        await writeJson(StorageKeys.transactions, next);
+      },
+      removeTransaction: async (id) => {
+        const next = transactions.filter((t) => t.id !== id);
         setTransactions(next);
         await writeJson(StorageKeys.transactions, next);
       },

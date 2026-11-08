@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, SectionList } from 'react-native';
+import { View, Text, StyleSheet, SectionList, Pressable } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useData } from '../../src/context/DataContext';
 import { CategoryAvatar } from '../../src/components/CategoryAvatar';
@@ -22,6 +23,7 @@ interface FeedRow {
 
 export default function ActivityScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { transactions, categories, accounts } = useData();
 
   const catById = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c])), [categories]);
@@ -95,14 +97,14 @@ export default function ActivityScreen() {
         ListEmptyComponent={<Text style={styles.empty}>Todavía no registraste movimientos.</Text>}
         renderSectionHeader={({ section }) => <Text style={styles.dayHeader}>{section.title}</Text>}
         renderItem={({ item }) => (
-          <View style={[styles.row, shadow.card]}>
+          <Pressable onPress={() => router.push(`/add?id=${item.tx.id}`)} style={[styles.row, shadow.card]}>
             <CategoryAvatar initial={item.initial} color={item.color} soft={item.soft} size={36} radius={12} fontSize={15} />
             <View style={styles.rowText}>
               <Text style={styles.note}>{item.note}</Text>
               <Text style={styles.sub}>{item.sub}</Text>
             </View>
             <Text style={[styles.amount, { color: item.amountColor }]}>{item.amountText}</Text>
-          </View>
+          </Pressable>
         )}
       />
     </View>
