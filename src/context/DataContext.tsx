@@ -55,6 +55,10 @@ interface DataContextValue {
   transactions: Transaction[];
   goals: Goal[];
   plannedExpenses: PlannedExpense[];
+  /** Keyed by month (e.g. "2026-11") — income varies month to month and is
+   * entered manually, since the app has no reliable way to know total
+   * income otherwise (ingreso transactions are per-account, not a summary). */
+  incomeByMonth: Record<string, number>;
   completeSetup: (accounts: Account[], categories: Category[], limits: Limits) => Promise<void>;
   addCategory: (name: string) => Promise<void>;
   removeCategory: (id: string) => Promise<void>;
@@ -69,6 +73,7 @@ interface DataContextValue {
   addPlannedExpense: (plan: Omit<PlannedExpense, 'id' | 'createdAt'>) => Promise<void>;
   removePlannedExpense: (id: string) => Promise<void>;
   confirmPlannedExpense: (id: string, finalAmount: number) => Promise<void>;
+  setMonthlyIncome: (month: string, amount: number) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -80,21 +85,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [plannedExpenses, setPlannedExpenses] = useState<PlannedExpense[]>([]);
+  const [incomeByMonth, setIncomeByMonth] = useState<Record<string, number>>({});
 
   useEffect(() => {
     (async () => {
-      const [p, c, t, g, pe] = await Promise.all([
+      const [p, c, t, g, pe, inc] = await Promise.all([
         readJson(StorageKeys.profile, DEFAULT_PROFILE),
         readJson(StorageKeys.config, EMPTY_CONFIG),
         readJson(StorageKeys.transactions, [] as Transaction[]),
         readJson(StorageKeys.goals, [] as Goal[]),
         readJson(StorageKeys.plannedExpenses, [] as PlannedExpense[]),
+        readJson(StorageKeys.incomeByMonth, {} as Record<string, number>),
       ]);
       setProfile(p);
       setConfig(c);
       setTransactions(t);
       setGoals(g);
       setPlannedExpenses(pe);
+      setIncomeByMonth(inc);
       setLoading(false);
     })();
   }, []);
@@ -111,6 +119,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       transactions,
       goals,
       plannedExpenses,
+      incomeByMonth,
       completeSetup: async (accounts, categories, limits) => {
         const nextConfig = { accounts, categories, limits };
         const nextProfile: ProfileDoc = {
@@ -227,8 +236,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           writeJson(StorageKeys.plannedExpenses, nextPlans),
         ]);
       },
+      setMonthlyIncome: async (month, amount) => {
+        const next = { ...incomeByMonth, [month]: Math.max(0, amount) };
+        setIncomeByMonth(next);
+        await writeJson(StorageKeys.incomeByMonth, next);
+      },
     }),
-    [loading, profile, config, transactions, goals, plannedExpenses]
+    [loading, profile, config, transactions, goals, plannedExpenses, incomeByMonth]
   );
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

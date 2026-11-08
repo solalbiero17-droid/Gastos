@@ -21,5 +21,6 @@ export const StorageKeys = {
   transactions: 'transactions',
   goals: 'goals',
   plannedExpenses: 'plannedExpenses',
+  incomeByMonth: 'incomeByMonth',
   exchangeRate: 'exchangeRate',
 } as const;

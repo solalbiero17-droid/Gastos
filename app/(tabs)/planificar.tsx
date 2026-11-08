@@ -4,9 +4,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useData } from '../../src/context/DataContext';
 import { DualProgressBar } from '../../src/components/ProgressBar';
 import { CategoryAvatar } from '../../src/components/CategoryAvatar';
+import { TextField } from '../../src/components/TextField';
 import { colors, radii, shadow } from '../../src/constants/theme';
 import { categoryColor, categorySoft } from '../../src/utils/oklch';
-import { fmtArs, fmtSigned, monthKey as monthKeyOf } from '../../src/utils/format';
+import { fmtArs, fmtSigned, monthKey as monthKeyOf, monthTitle } from '../../src/utils/format';
 import {
   categoryInitial,
   overallLimit,
@@ -18,7 +19,7 @@ import {
 
 export default function PlanificarScreen() {
   const insets = useSafeAreaInsets();
-  const { categories, accounts, limits, transactions, plannedExpenses } = useData();
+  const { categories, accounts, limits, transactions, plannedExpenses, incomeByMonth, setMonthlyIncome } = useData();
 
   const currentMonth = useMemo(() => monthKeyOf(new Date()), []);
   const spent = useMemo(() => spentByCategory(transactions, currentMonth), [transactions, currentMonth]);
@@ -26,6 +27,9 @@ export default function PlanificarScreen() {
   const plannedByCat = useMemo(() => plannedByCategory(plannedExpenses), [plannedExpenses]);
   const totalPlanned = useMemo(() => plannedTotal(plannedExpenses), [plannedExpenses]);
   const overall = useMemo(() => overallLimit(limits), [limits]);
+
+  const income = incomeByMonth[currentMonth] ?? 0;
+  const incomeRemaining = income - totalSpent - totalPlanned;
 
   const projectedTotal = totalSpent + totalPlanned;
   const projectedRemaining = overall - projectedTotal;
@@ -42,9 +46,38 @@ export default function PlanificarScreen() {
       <Text style={styles.title}>Planificar</Text>
       <Text style={styles.subtitle}>Así quedaría el mes si confirmás todos tus gastos planeados.</Text>
 
+      <Text style={styles.sectionLabel}>Tu ingreso de {monthTitle(currentMonth)}</Text>
+      <Text style={styles.sectionHint}>Varía de mes a mes, así que lo cargás vos cada vez.</Text>
+      <View style={[styles.card, shadow.card]}>
+        <View style={styles.incomeRow}>
+          <Text style={styles.incomeRowLabel}>Total ingresado</Text>
+          <TextField
+            value={fmtArs(income)}
+            onChangeText={(v) => setMonthlyIncome(currentMonth, parseInt(v.replace(/[^\d]/g, '') || '0', 10))}
+            keyboardType="numeric"
+            align="right"
+            bg={colors.appBg}
+            style={styles.incomeInput}
+          />
+        </View>
+      </View>
+
       <View style={styles.darkCard}>
         <View style={styles.darkCardTop}>
-          <Text style={styles.darkCardLabel}>Te quedaría</Text>
+          <Text style={styles.darkCardLabel}>Te queda de tu ingreso</Text>
+          <Text style={styles.darkCardLimit}>Ingreso {fmtArs(income)}</Text>
+        </View>
+        <Text style={[styles.remaining, { color: incomeRemaining < 0 ? colors.redLight : '#fff' }]}>
+          {fmtSigned(incomeRemaining, 'ARS')}
+        </Text>
+        <Text style={styles.spentLine}>
+          Gastado {fmtArs(totalSpent)} + planeado {fmtArs(totalPlanned)}
+        </Text>
+      </View>
+
+      <View style={styles.darkCard}>
+        <View style={styles.darkCardTop}>
+          <Text style={styles.darkCardLabel}>Te quedaría según tus límites</Text>
           <Text style={styles.darkCardLimit}>Límite {fmtArs(overall)}</Text>
         </View>
         <Text style={[styles.remaining, { color: projectedRemaining < 0 ? colors.redLight : '#fff' }]}>
@@ -143,6 +176,37 @@ const styles = StyleSheet.create({
     fontFamily: 'Nunito_600SemiBold',
     color: colors.secondary,
     marginTop: -10,
+  },
+  sectionLabel: {
+    fontSize: 13,
+    fontFamily: 'Nunito_800ExtraBold',
+    color: colors.secondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  sectionHint: {
+    fontSize: 12.5,
+    fontFamily: 'Nunito_600SemiBold',
+    color: colors.secondary,
+    marginTop: -10,
+  },
+  incomeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 11,
+  },
+  incomeRowLabel: {
+    fontSize: 14,
+    fontFamily: 'Nunito_700Bold',
+    color: colors.ink,
+  },
+  incomeInput: {
+    fontSize: 14,
+    fontFamily: 'Nunito_900Black',
+    width: 130,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
   },
   darkCard: {
     backgroundColor: colors.ink,
