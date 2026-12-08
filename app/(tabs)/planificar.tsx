@@ -86,59 +86,58 @@ export default function PlanificarScreen() {
         </Text>
       </View>
 
-      {totalPlanned === 0 ? (
+      <Text style={styles.sectionTitle}>Categorías</Text>
+      <View style={styles.grid}>
+        {categories.map((c) => {
+          const sp = spent[c.id] || 0;
+          const pl = plannedByCat[c.id] || 0;
+          const lim = limits[c.id] ?? 0;
+          const projRemaining = lim - sp - pl;
+          const spPct = lim ? Math.min(1, sp / lim) : 0;
+          const plPct = lim ? Math.min(1, pl / lim) : 0;
+          const color = categoryColor(c.hue);
+          const soft = categorySoft(c.hue);
+          return (
+            <View key={c.id} style={[styles.catCard, shadow.card]}>
+              <View style={styles.catCardHeader}>
+                <CategoryAvatar initial={categoryInitial(c.name)} color={color} soft={soft} />
+                <Text style={styles.catName}>{c.name}</Text>
+              </View>
+              <Text style={[styles.catRemaining, { color: projRemaining < 0 ? colors.red : colors.ink }]}>
+                {fmtSigned(projRemaining, 'ARS')}
+              </Text>
+              <DualProgressBar pct={spPct} projPct={plPct} color={color} />
+              <Text style={styles.catSpentLine}>
+                {pl > 0
+                  ? `${fmtArs(sp)} gastado + ${fmtArs(pl)} planeado de ${fmtArs(lim)}`
+                  : `${fmtArs(sp)} de ${fmtArs(lim)}`}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+
+      {totalPlanned === 0 && (
         <Text style={styles.emptyText}>
-          Todavía no anotaste gastos planeados. Agregalos desde Inicio para ver acá cómo te quedaría el mes.
+          Todavía no anotaste gastos planeados. Agregalos desde Inicio para ver cómo te quedaría el mes con ellos.
         </Text>
-      ) : (
+      )}
+
+      {fixedPlans.length > 0 && (
         <>
-          <Text style={styles.sectionTitle}>Por categoría</Text>
-          <View style={styles.grid}>
-            {categories.map((c) => {
-              const sp = spent[c.id] || 0;
-              const pl = plannedByCat[c.id] || 0;
-              const lim = limits[c.id] ?? 0;
-              const projRemaining = lim - sp - pl;
-              const spPct = lim ? Math.min(1, sp / lim) : 0;
-              const plPct = lim ? Math.min(1, pl / lim) : 0;
-              const color = categoryColor(c.hue);
-              const soft = categorySoft(c.hue);
-              if (pl === 0) return null;
-              return (
-                <View key={c.id} style={[styles.catCard, shadow.card]}>
-                  <View style={styles.catCardHeader}>
-                    <CategoryAvatar initial={categoryInitial(c.name)} color={color} soft={soft} />
-                    <Text style={styles.catName}>{c.name}</Text>
-                  </View>
-                  <Text style={[styles.catRemaining, { color: projRemaining < 0 ? colors.red : colors.ink }]}>
-                    {fmtSigned(projRemaining, 'ARS')}
-                  </Text>
-                  <DualProgressBar pct={spPct} projPct={plPct} color={color} />
-                  <Text style={styles.catSpentLine}>
-                    {fmtArs(sp)} gastado + {fmtArs(pl)} planeado de {fmtArs(lim)}
-                  </Text>
-                </View>
-              );
-            })}
+          <Text style={styles.sectionTitle}>Gastos fijos</Text>
+          <View style={[styles.card, shadow.card]}>
+            {fixedPlans.map((p, i) => renderPlanRow(p, i === fixedPlans.length - 1, categories))}
           </View>
+        </>
+      )}
 
-          {fixedPlans.length > 0 && (
-            <>
-              <Text style={styles.sectionTitle}>Gastos fijos</Text>
-              <View style={[styles.card, shadow.card]}>
-                {fixedPlans.map((p, i) => renderPlanRow(p, i === fixedPlans.length - 1, categories))}
-              </View>
-            </>
-          )}
-
-          {mobilePlans.length > 0 && (
-            <>
-              <Text style={styles.sectionTitle}>Gastos móviles</Text>
-              <View style={[styles.card, shadow.card]}>
-                {mobilePlans.map((p, i) => renderPlanRow(p, i === mobilePlans.length - 1, categories))}
-              </View>
-            </>
-          )}
+      {mobilePlans.length > 0 && (
+        <>
+          <Text style={styles.sectionTitle}>Gastos móviles</Text>
+          <View style={[styles.card, shadow.card]}>
+            {mobilePlans.map((p, i) => renderPlanRow(p, i === mobilePlans.length - 1, categories))}
+          </View>
         </>
       )}
     </ScrollView>
