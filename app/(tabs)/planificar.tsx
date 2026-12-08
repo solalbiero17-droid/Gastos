@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useData } from '../../src/context/DataContext';
 import { DualProgressBar } from '../../src/components/ProgressBar';
 import { CategoryAvatar } from '../../src/components/CategoryAvatar';
+import { PieChart } from '../../src/components/PieChart';
 import { colors, radii, shadow } from '../../src/constants/theme';
 import { categoryColor, categorySoft } from '../../src/utils/oklch';
 import { fmtArs, fmtSigned, monthKey as monthKeyOf, monthTitle } from '../../src/utils/format';
@@ -25,8 +26,21 @@ export default function PlanificarScreen() {
   const currentMonth = useMemo(() => monthKeyOf(new Date()), []);
   const spent = useMemo(() => spentByCategory(transactions, currentMonth), [transactions, currentMonth]);
   const totalSpent = useMemo(() => spentTotalForMonth(transactions, currentMonth), [transactions, currentMonth]);
-  const plannedByCat = useMemo(() => plannedByCategory(plannedExpenses), [plannedExpenses]);
-  const totalPlanned = useMemo(() => plannedTotal(plannedExpenses), [plannedExpenses]);
+
+  const fixedPlans = plannedExpenses.filter((p) => p.fixed);
+  const mobilePlans = plannedExpenses.filter((p) => !p.fixed);
+  const totalFixed = useMemo(() => fixedPlans.reduce((sum, p) => sum + p.amount, 0), [fixedPlans]);
+  const totalMobile = useMemo(() => mobilePlans.reduce((sum, p) => sum + p.amount, 0), [mobilePlans]);
+
+  // A gasto fijo already confirmed this month is already inside totalSpent —
+  // counting it again here as "still planned" would subtract it twice from
+  // what's left. Only what's genuinely still pending feeds the projections.
+  const pendingPlans = useMemo(
+    () => plannedExpenses.filter((p) => !(p.fixed && p.lastConfirmedMonth === currentMonth)),
+    [plannedExpenses, currentMonth]
+  );
+  const plannedByCat = useMemo(() => plannedByCategory(pendingPlans), [pendingPlans]);
+  const totalPlanned = useMemo(() => plannedTotal(pendingPlans), [pendingPlans]);
   const overall = useMemo(() => overallLimit(limits), [limits]);
 
   // Sums the "Ingreso" transactions she's already logged this month, rather than
@@ -39,8 +53,16 @@ export default function PlanificarScreen() {
   const spentPct = overall ? Math.min(1, totalSpent / overall) : 0;
   const plannedPct = overall ? Math.min(1, totalPlanned / overall) : 0;
 
-  const fixedPlans = plannedExpenses.filter((p) => p.fixed);
-  const mobilePlans = plannedExpenses.filter((p) => !p.fixed);
+  // Pie: how this month's income splits across fijos / móviles / lo que queda
+  // libre — a budget allocation, not a reconciliation of actual spending (the
+  // dark cards above already cover that in detail).
+  const freeMoney = income - totalFixed - totalMobile;
+  const pieTotal = Math.max(income, totalFixed + totalMobile);
+  const pieData = [
+    { label: 'Gastos fijos', value: totalFixed, color: colors.violet, valueLabel: fmtArs(totalFixed) },
+    { label: 'Gastos móviles', value: totalMobile, color: colors.warn, valueLabel: fmtArs(totalMobile) },
+    { label: 'Plata libre', value: Math.max(0, freeMoney), color: colors.green, valueLabel: fmtArs(Math.max(0, freeMoney)) },
+  ];
 
   return (
     <ScrollView
@@ -57,6 +79,16 @@ export default function PlanificarScreen() {
           <Text style={styles.incomeRowLabel}>Total ingresado</Text>
           <Text style={styles.incomeValue}>{fmtArs(income)}</Text>
         </View>
+      </View>
+
+      <Text style={styles.sectionTitle}>Cómo se reparte tu ingreso</Text>
+      <View style={[styles.pieCard, shadow.card]}>
+        <PieChart data={pieData} total={pieTotal} />
+        {freeMoney < 0 && (
+          <Text style={styles.pieWarning}>
+            Tus gastos fijos y móviles superan tu ingreso por {fmtArs(-freeMoney)}.
+          </Text>
+        )}
       </View>
 
       <View style={styles.darkCard}>
@@ -125,7 +157,10 @@ export default function PlanificarScreen() {
 
       {fixedPlans.length > 0 && (
         <>
-          <Text style={styles.sectionTitle}>Gastos fijos</Text>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Gastos fijos</Text>
+            <Text style={styles.sectionTotal}>{fmtArs(totalFixed)}</Text>
+          </View>
           <View style={[styles.card, shadow.card]}>
             {fixedPlans.map((p, i) => renderPlanRow(p, i === fixedPlans.length - 1, categories))}
           </View>
@@ -134,7 +169,10 @@ export default function PlanificarScreen() {
 
       {mobilePlans.length > 0 && (
         <>
-          <Text style={styles.sectionTitle}>Gastos móviles</Text>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Gastos móviles</Text>
+            <Text style={styles.sectionTotal}>{fmtArs(totalMobile)}</Text>
+          </View>
           <View style={[styles.card, shadow.card]}>
             {mobilePlans.map((p, i) => renderPlanRow(p, i === mobilePlans.length - 1, categories))}
           </View>
@@ -255,6 +293,29 @@ const styles = StyleSheet.create({
     fontFamily: 'Nunito_800ExtraBold',
     color: colors.ink,
     marginTop: 2,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  sectionTotal: {
+    fontSize: 14,
+    fontFamily: 'Nunito_900Black',
+    color: colors.secondary,
+  },
+  pieCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    padding: 16,
+    gap: 10,
+  },
+  pieWarning: {
+    fontSize: 12,
+    fontFamily: 'Nunito_700Bold',
+    color: colors.redSoftText,
+    textAlign: 'center',
   },
   grid: {
     flexDirection: 'row',
