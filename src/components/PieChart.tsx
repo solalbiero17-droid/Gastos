@@ -28,6 +28,7 @@ export function PieChart({
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const safeTotal = Math.max(total, 1);
+  const pct = (value: number) => Math.round((value / safeTotal) * 100);
 
   let cumulative = 0;
   const arcs = data
@@ -71,9 +72,14 @@ export function PieChart({
 
       <View style={styles.legend}>
         {data.map((d, i) => (
-          <View key={i} style={styles.legendRow}>
-            <View style={[styles.dot, { backgroundColor: d.color }]} />
-            <Text style={styles.legendLabel}>{d.label}</Text>
+          <View key={i} style={styles.legendItem}>
+            <View style={styles.legendTop}>
+              <View style={[styles.dot, { backgroundColor: d.color }]} />
+              <Text style={styles.legendLabel} numberOfLines={1}>
+                {d.label}
+              </Text>
+              <Text style={styles.legendPct}>{pct(d.value)}%</Text>
+            </View>
             <Text style={styles.legendValue}>{d.valueLabel}</Text>
           </View>
         ))}
@@ -90,13 +96,16 @@ const styles = StyleSheet.create({
   },
   legend: {
     flex: 1,
-    gap: 8,
+    gap: 10,
     minWidth: 0,
   },
-  legendRow: {
+  legendItem: {
+    gap: 2,
+  },
+  legendTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
   },
   dot: {
     width: 10,
@@ -107,12 +116,19 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontFamily: 'Nunito_700Bold',
     color: colors.secondary,
-    flex: 1,
+    flexShrink: 1,
     minWidth: 0,
   },
-  legendValue: {
+  legendPct: {
     fontSize: 12.5,
     fontFamily: 'Nunito_900Black',
     color: colors.ink,
+    marginLeft: 'auto',
+  },
+  legendValue: {
+    fontSize: 12,
+    fontFamily: 'Nunito_700Bold',
+    color: colors.secondary,
+    marginLeft: 17,
   },
 });
