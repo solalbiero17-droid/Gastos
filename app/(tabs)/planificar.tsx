@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useData } from '../../src/context/DataContext';
+import { useExchangeRate } from '../../src/hooks/useExchangeRate';
 import { DualProgressBar } from '../../src/components/ProgressBar';
 import { CategoryAvatar } from '../../src/components/CategoryAvatar';
 import { PieChart } from '../../src/components/PieChart';
@@ -14,6 +15,7 @@ import type { Category, PlannedExpense } from '../../src/types';
 export default function PlanificarScreen() {
   const insets = useSafeAreaInsets();
   const { categories, limits, transactions, plannedExpenses } = useData();
+  const { rate } = useExchangeRate();
 
   const currentMonth = useMemo(() => monthKeyOf(new Date()), []);
   const totalSpent = useMemo(() => spentTotalForMonth(transactions, currentMonth), [transactions, currentMonth]);
@@ -37,6 +39,10 @@ export default function PlanificarScreen() {
   // asking her to type the same number in a second time.
   const income = useMemo(() => incomeForMonth(transactions, currentMonth), [transactions, currentMonth]);
   const incomeRemaining = income - totalSpent - totalPlanned;
+  // Promedio compra/venta Banco Nación — ni el precio al que te compran
+  // dólares ni al que te los venden solos, un punto medio entre los dos.
+  const avgRate = rate ? (rate.compra + rate.venta) / 2 : null;
+  const incomeRemainingUsd = avgRate ? incomeRemaining / avgRate : null;
 
   const projectedTotal = totalSpent + totalPlanned;
   const projectedRemaining = overall - projectedTotal;
@@ -97,6 +103,9 @@ export default function PlanificarScreen() {
         </View>
         <Text style={[styles.remaining, { color: incomeRemaining < 0 ? colors.redLight : '#fff' }]}>
           {fmtSigned(incomeRemaining, 'ARS')}
+          {incomeRemainingUsd !== null && (
+            <Text style={styles.remainingUsd}> ({fmtSigned(incomeRemainingUsd, 'USD')})</Text>
+          )}
         </Text>
         <Text style={styles.spentLine}>
           Gastado {fmtArs(totalSpent)} + planeado {fmtArs(totalPlanned)}
@@ -244,6 +253,11 @@ const styles = StyleSheet.create({
     fontSize: 36,
     fontFamily: 'Nunito_900Black',
     letterSpacing: -0.5,
+  },
+  remainingUsd: {
+    fontSize: 18,
+    fontFamily: 'Nunito_800ExtraBold',
+    color: colors.white55,
   },
   spentLine: {
     fontSize: 12.5,
