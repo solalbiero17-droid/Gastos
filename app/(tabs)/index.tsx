@@ -188,15 +188,11 @@ export default function HomeScreen() {
         </Text>
       </View>
 
-      <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionTitle}>Gastos fijos</Text>
-        <Pressable onPress={() => router.push('/plan')} style={styles.addPlanButton}>
-          <Text style={styles.addPlanButtonLabel}>+ Agregar</Text>
-        </Pressable>
-      </View>
+      <Text style={styles.sectionTitle}>Gastos fijos</Text>
       {fixedPlans.length === 0 ? (
         <Text style={styles.emptyPlanText}>
-          Los que ya sabés que vas a tener todos los meses (ej: alquiler, cuotas) — una vez cargados, se repiten solos.
+          Los que ya sabés que vas a tener todos los meses (ej: alquiler, cuotas) — cargalos tocando el "+", elegís
+          "Gasto fijo" y se repiten solos cada mes.
         </Text>
       ) : (
         <View style={{ gap: 10 }}>{fixedPlans.map(renderPlanCard)}</View>
@@ -205,7 +201,8 @@ export default function HomeScreen() {
       <Text style={styles.sectionTitle}>Gastos móviles</Text>
       {mobilePlans.length === 0 ? (
         <Text style={styles.emptyPlanText}>
-          Los que vas sumando mes a mes, puntuales (ej: un regalo, un arreglo) — confirmalos cuando los pagues.
+          Los que vas sumando mes a mes, puntuales (ej: un regalo, un arreglo) — cargalos tocando el "+" y elegís
+          "Gasto móvil".
         </Text>
       ) : (
         <View style={{ gap: 10 }}>{mobilePlans.map(renderPlanCard)}</View>
@@ -301,23 +298,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Nunito_800ExtraBold',
     color: colors.ink,
     marginTop: 2,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 2,
-  },
-  addPlanButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: radii.pill,
-    backgroundColor: colors.divider,
-  },
-  addPlanButtonLabel: {
-    fontSize: 12.5,
-    fontFamily: 'Nunito_800ExtraBold',
-    color: colors.ink,
   },
   emptyPlanText: {
     fontSize: 12.5,

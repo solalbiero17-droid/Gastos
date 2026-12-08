@@ -22,12 +22,7 @@ export function RootNavigationGate() {
     const inMonthlyReview = group === 'monthly-review';
     const needsMonthlyReview = setupComplete && limitsReviewedMonth !== monthKey(new Date());
     const inApp =
-      group === '(tabs)' ||
-      group === 'add' ||
-      group === 'plan' ||
-      group === 'plan-history' ||
-      group === 'limits' ||
-      group === 'accounts';
+      group === '(tabs)' || group === 'add' || group === 'plan-history' || group === 'limits' || group === 'accounts';
 
     if (!setupComplete && !inSetup) {
       router.replace('/setup');

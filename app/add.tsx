@@ -20,7 +20,8 @@ export default function AddScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { categories, accounts, limits, transactions, addTransaction, updateTransaction, removeTransaction } = useData();
+  const { categories, accounts, limits, transactions, addTransaction, updateTransaction, removeTransaction, addPlannedExpense } =
+    useData();
   const { showToast } = useToast();
   const { rate, error: rateError, refresh: refreshRate } = useExchangeRate();
 
@@ -49,6 +50,9 @@ export default function AddScreen() {
     existingTx?.type === 'transferencia' && existingTx.exchangeRate ? String(existingTx.exchangeRate) : ''
   );
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // "Ya lo gasté" records it now, same as before; "Gasto fijo"/"Gasto móvil"
+  // save it as a planned expense instead — only offered for a brand-new gasto.
+  const [entryMode, setEntryMode] = useState<'now' | 'fixed' | 'mobile'>('now');
 
   const accountsForCurrency = useMemo(() => accounts.filter((a) => a.currency === currency), [accounts, currency]);
 
@@ -80,6 +84,7 @@ export default function AddScreen() {
   const isGasto = type === 'gasto';
   const isUsd = currency === 'USD';
   const showCats = isGasto && !isUsd;
+  const isPlanning = isGasto && !isEditing && entryMode !== 'now';
   const amount = parseInt(amountStr || '0', 10);
   const finalAmount = showCats ? Math.round(amount * (1 - discount / 100)) : amount;
   const selectedCategory = selectedCategoryId ? categories.find((c) => c.id === selectedCategoryId) ?? null : null;
@@ -115,6 +120,8 @@ export default function AddScreen() {
 
   const canConfirm = isTransfer
     ? amount > 0 && !!fromAccount && !!toAccount && fromAccount.id !== toAccount.id && (!needsConversion || effectiveRate > 0)
+    : isPlanning
+    ? amount > 0 && (!showCats || !!selectedCategory) && description.trim().length > 0
     : amount > 0 && (!isGasto || isUsd || !!selectedCategory) && !!selectedAccountId;
 
   const handleKey = (k: string) => {
@@ -150,6 +157,22 @@ export default function AddScreen() {
         await addTransaction(payload);
         showToast(`Transferiste ${fmt(amount, fromAccount.currency)} de ${fromAccount.name} a ${toAccount.name}.`);
       }
+      goHome();
+      return;
+    }
+
+    if (isPlanning) {
+      const accountId = accounts.find((a) => a.currency === currency)?.id;
+      if (!accountId) return;
+      await addPlannedExpense({
+        description: description.trim(),
+        amount: finalAmount,
+        currency,
+        categoryId: isUsd ? null : selectedCategoryId,
+        accountId,
+        fixed: entryMode === 'fixed',
+      });
+      showToast(`Guardamos "${description.trim()}" como gasto ${entryMode === 'fixed' ? 'fijo' : 'móvil'}.`);
       goHome();
       return;
     }
@@ -228,6 +251,26 @@ export default function AddScreen() {
           </Pressable>
         </View>
 
+        {isGasto && !isEditing && (
+          <View style={styles.segmented}>
+            <Pressable onPress={() => setEntryMode('now')} style={[styles.segment, entryMode === 'now' && styles.segmentActive]}>
+              <Text style={[styles.segmentLabel, { color: entryMode === 'now' ? colors.ink : colors.secondary }]}>
+                Ya lo gasté
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => setEntryMode('fixed')} style={[styles.segment, entryMode === 'fixed' && styles.segmentActive]}>
+              <Text style={[styles.segmentLabel, { color: entryMode === 'fixed' ? colors.violet : colors.secondary }]}>
+                Gasto fijo
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => setEntryMode('mobile')} style={[styles.segment, entryMode === 'mobile' && styles.segmentActive]}>
+              <Text style={[styles.segmentLabel, { color: entryMode === 'mobile' ? colors.warn : colors.secondary }]}>
+                Gasto móvil
+              </Text>
+            </Pressable>
+          </View>
+        )}
+
         {!isTransfer && (
           <View style={styles.currencyRow}>
             <Pressable
@@ -286,7 +329,7 @@ export default function AddScreen() {
           </View>
         )}
 
-        {showCats && (
+        {showCats && !isPlanning && (
           <View style={styles.discountBlock}>
             <Text style={styles.discountTitle}>Descuento</Text>
             <View style={styles.chipsWrap}>
@@ -318,7 +361,7 @@ export default function AddScreen() {
           <TextField
             value={description}
             onChangeText={setDescription}
-            placeholder="Descripción (opcional)"
+            placeholder={isPlanning ? '¿Qué gasto es? (ej: Alquiler)' : 'Descripción (opcional)'}
             style={styles.descInput}
           />
         )}
@@ -380,10 +423,22 @@ export default function AddScreen() {
         <View style={styles.bottomBlock}>
           <NumericKeypad onKeyPress={handleKey} />
           <PrimaryButton
-            label={isEditing ? 'Guardar cambios' : isTransfer ? 'Transferir' : isGasto ? 'Agregar gasto' : 'Agregar ingreso'}
+            label={
+              isEditing
+                ? 'Guardar cambios'
+                : isTransfer
+                ? 'Transferir'
+                : isPlanning
+                ? entryMode === 'fixed'
+                  ? 'Guardar gasto fijo'
+                  : 'Guardar gasto móvil'
+                : isGasto
+                ? 'Agregar gasto'
+                : 'Agregar ingreso'
+            }
             onPress={handleConfirm}
             disabled={!canConfirm}
-            bg={isTransfer ? colors.violet : undefined}
+            bg={isTransfer ? colors.violet : isPlanning && entryMode === 'mobile' ? colors.warn : undefined}
           />
           {isEditing && !confirmingDelete && (
             <Pressable onPress={() => setConfirmingDelete(true)} style={styles.deleteLink}>
