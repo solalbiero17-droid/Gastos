@@ -13,23 +13,24 @@ import { categoryColor, categorySoft } from '../../src/utils/oklch';
 import { fmt, fmtArs, fmtSigned, monthTitle } from '../../src/utils/format';
 import { monthKey as monthKeyOf } from '../../src/utils/format';
 import { categoryInitial, categoryViews, overallLimit, spentByCategory, spentTotalForMonth } from '../../src/utils/derived';
-import type { Account, Category, PlannedExpense } from '../../src/types';
+import type { Category, PlannedExpense } from '../../src/types';
 
 function PlannedExpenseCard({
   plan,
-  account,
   category,
+  currentMonth,
   onConfirm,
   onRemove,
 }: {
   plan: PlannedExpense;
-  account: Account | undefined;
   category: Category | null;
+  currentMonth: string;
   onConfirm: (id: string, amount: number) => void;
   onRemove: (id: string) => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [amountStr, setAmountStr] = useState(String(plan.amount));
+  const confirmedThisMonth = plan.fixed && plan.lastConfirmedMonth === currentMonth;
 
   const color = category ? categoryColor(category.hue) : colors.secondary;
   const soft = category ? categorySoft(category.hue) : colors.pageBg;
@@ -41,16 +42,20 @@ function PlannedExpenseCard({
           <CategoryAvatar initial={category ? categoryInitial(category.name) : '$'} color={color} soft={soft} />
           <View style={{ flexShrink: 1 }}>
             <Text style={styles.planDesc}>{plan.description}</Text>
-            <Text style={styles.planSub}>
-              {account?.name ?? ''}
-              {category ? ` · ${category.name}` : ''}
-            </Text>
+            {category && <Text style={styles.planSub}>{category.name}</Text>}
           </View>
         </View>
         <Text style={styles.planAmount}>{fmt(plan.amount, plan.currency)}</Text>
       </View>
 
-      {confirming ? (
+      {confirmedThisMonth ? (
+        <View style={styles.planActions}>
+          <Pressable onPress={() => onRemove(plan.id)} style={styles.planRemoveButton}>
+            <Text style={styles.planRemoveLabel}>✕</Text>
+          </Pressable>
+          <Text style={styles.planConfirmedLabel}>✓ Pagado este mes</Text>
+        </View>
+      ) : confirming ? (
         <View style={styles.planConfirmBlock}>
           <TextField
             value={amountStr}
@@ -89,7 +94,7 @@ function PlannedExpenseCard({
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { categories, limits, transactions, warnThreshold, accounts, plannedExpenses, confirmPlannedExpense, removePlannedExpense } =
+  const { categories, limits, transactions, warnThreshold, plannedExpenses, confirmPlannedExpense, removePlannedExpense } =
     useData();
   const { toast, showToast } = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -113,6 +118,25 @@ export default function HomeScreen() {
       : `Te pasaste del límite en ${overCats.map((c) => c.name).join(' y ')}.`;
 
   const barColor = overallPct >= 1 ? colors.over : overallPct >= warnThreshold ? colors.warn : colors.ok;
+
+  const fixedPlans = plannedExpenses.filter((p) => p.fixed);
+  const mobilePlans = plannedExpenses.filter((p) => !p.fixed);
+
+  const renderPlanCard = (p: PlannedExpense) => (
+    <PlannedExpenseCard
+      key={p.id}
+      plan={p}
+      category={p.categoryId ? categories.find((c) => c.id === p.categoryId) ?? null : null}
+      currentMonth={currentMonth}
+      onConfirm={async (id, amount) => {
+        await confirmPlannedExpense(id, amount);
+        showToast(`Gasto de ${fmtArs(amount)} confirmado.`);
+      }}
+      onRemove={async (id) => {
+        await removePlannedExpense(id);
+      }}
+    />
+  );
 
   return (
     <ScrollView
@@ -146,7 +170,7 @@ export default function HomeScreen() {
                 }}
                 style={styles.menuItem}
               >
-                <Text style={styles.menuItemLabel}>Cuentas y categorías</Text>
+                <Text style={styles.menuItemLabel}>Tu plata y categorías</Text>
               </Pressable>
             </View>
           )}
@@ -197,33 +221,26 @@ export default function HomeScreen() {
       </View>
 
       <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionTitle}>Gastos planeados</Text>
+        <Text style={styles.sectionTitle}>Gastos fijos</Text>
         <Pressable onPress={() => router.push('/plan')} style={styles.addPlanButton}>
           <Text style={styles.addPlanButtonLabel}>+ Agregar</Text>
         </Pressable>
       </View>
-      {plannedExpenses.length === 0 ? (
+      {fixedPlans.length === 0 ? (
         <Text style={styles.emptyPlanText}>
-          Anotá acá los gastos que sabés que vas a tener (ej: alquiler, cuota) y confirmalos cuando los pagues.
+          Los que ya sabés que vas a tener todos los meses (ej: alquiler, cuotas) — una vez cargados, se repiten solos.
         </Text>
       ) : (
-        <View style={{ gap: 10 }}>
-          {plannedExpenses.map((p) => (
-            <PlannedExpenseCard
-              key={p.id}
-              plan={p}
-              account={accounts.find((a) => a.id === p.accountId)}
-              category={p.categoryId ? categories.find((c) => c.id === p.categoryId) ?? null : null}
-              onConfirm={async (id, amount) => {
-                await confirmPlannedExpense(id, amount);
-                showToast(`Gasto de ${fmtArs(amount)} confirmado.`);
-              }}
-              onRemove={async (id) => {
-                await removePlannedExpense(id);
-              }}
-            />
-          ))}
-        </View>
+        <View style={{ gap: 10 }}>{fixedPlans.map(renderPlanCard)}</View>
+      )}
+
+      <Text style={styles.sectionTitle}>Gastos móviles</Text>
+      {mobilePlans.length === 0 ? (
+        <Text style={styles.emptyPlanText}>
+          Los que vas sumando mes a mes, puntuales (ej: un regalo, un arreglo) — confirmalos cuando los pagues.
+        </Text>
+      ) : (
+        <View style={{ gap: 10 }}>{mobilePlans.map(renderPlanCard)}</View>
       )}
     </ScrollView>
   );
@@ -435,6 +452,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: 'Nunito_900Black',
     color: colors.secondary,
+  },
+  planConfirmedLabel: {
+    fontSize: 12.5,
+    fontFamily: 'Nunito_800ExtraBold',
+    color: colors.greenSoftText,
   },
   planConfirmButton: {
     paddingVertical: 8,

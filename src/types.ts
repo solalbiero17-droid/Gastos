@@ -50,7 +50,14 @@ export interface Goal {
 
 /** A gasto you know is coming but hasn't happened yet — doesn't touch any
  * balance or spending total until confirmed, which turns it into a real
- * Transaction and removes it from this list. */
+ * Transaction.
+ *
+ * Móvil (fixed: false): one-off, added as needed — confirming it removes it
+ * from the planned list, same as before.
+ * Fijo (fixed: true): recurs every month (rent, subscriptions) — confirming
+ * it creates the transaction but keeps the plan around for next month,
+ * stamping lastConfirmedMonth so it shows as already paid until the month
+ * rolls over. */
 export interface PlannedExpense {
   id: string;
   description: string;
@@ -60,6 +67,9 @@ export interface PlannedExpense {
   categoryId: string | null;
   accountId: string;
   createdAt: number;
+  fixed: boolean;
+  /** Only meaningful when fixed: true — month key (e.g. "2026-11") this was last confirmed in. */
+  lastConfirmedMonth?: string;
 }
 
 export type Limits = Record<string, number>;

@@ -312,37 +312,18 @@ export default function AddScreen() {
 
         {isTransfer ? (
           <>
-            <Text style={styles.transferLabel}>Desde</Text>
-            <View style={styles.chipsWrap}>
-              {accounts.map((a) => {
-                const sel = fromAccountId === a.id;
-                return (
-                  <Pressable
-                    key={a.id}
-                    onPress={() => setFromAccountId(a.id)}
-                    style={[styles.accChip, { backgroundColor: sel ? colors.ink : colors.pageBg }]}
-                  >
-                    <Text style={[styles.accChipLabel, { color: sel ? '#fff' : '#5c574d' }]}>{a.name}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <Text style={styles.transferLabel}>Hacia</Text>
-            <View style={styles.chipsWrap}>
-              {toAccountChoices.map((a) => {
-                const sel = toAccountId === a.id;
-                return (
-                  <Pressable
-                    key={a.id}
-                    onPress={() => setToAccountId(a.id)}
-                    style={[styles.accChip, { backgroundColor: sel ? colors.violet : colors.pageBg }]}
-                  >
-                    <Text style={[styles.accChipLabel, { color: sel ? '#fff' : '#5c574d' }]}>{a.name}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <Text style={styles.transferLabel}>Convertís</Text>
+            <Pressable
+              onPress={() => {
+                setFromAccountId(toAccountId);
+                setToAccountId(fromAccountId);
+              }}
+              style={styles.swapRow}
+            >
+              <Text style={styles.swapText}>{fromAccount?.name ?? ''}</Text>
+              <Text style={styles.swapArrow}>⇄</Text>
+              <Text style={styles.swapText}>{toAccount?.name ?? ''}</Text>
+            </Pressable>
 
             {needsConversion && (
               <View style={styles.rateBlock}>
@@ -375,22 +356,7 @@ export default function AddScreen() {
               </View>
             )}
           </>
-        ) : (
-          <View style={styles.chipsWrap}>
-            {accountsForCurrency.map((a) => {
-              const sel = selectedAccountId === a.id;
-              return (
-                <Pressable
-                  key={a.id}
-                  onPress={() => setSelectedAccountId(a.id)}
-                  style={[styles.accChip, { backgroundColor: sel ? colors.ink : colors.pageBg }]}
-                >
-                  <Text style={[styles.accChipLabel, { color: sel ? '#fff' : '#5c574d' }]}>{a.name}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
+        ) : null}
 
         {warnText ? (
           <View style={styles.warnBox}>
@@ -561,14 +527,26 @@ const styles = StyleSheet.create({
     fontFamily: 'Nunito_800ExtraBold',
     color: colors.green,
   },
-  accChip: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+  swapRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
     borderRadius: radii.pill,
+    backgroundColor: colors.pageBg,
+    alignSelf: 'center',
   },
-  accChipLabel: {
-    fontSize: 12,
+  swapText: {
+    fontSize: 14,
     fontFamily: 'Nunito_800ExtraBold',
+    color: colors.ink,
+  },
+  swapArrow: {
+    fontSize: 16,
+    fontFamily: 'Nunito_800ExtraBold',
+    color: colors.violet,
   },
   transferLabel: {
     fontSize: 11.5,

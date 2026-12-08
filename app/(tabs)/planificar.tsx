@@ -16,10 +16,11 @@ import {
   spentByCategory,
   spentTotalForMonth,
 } from '../../src/utils/derived';
+import type { Category, PlannedExpense } from '../../src/types';
 
 export default function PlanificarScreen() {
   const insets = useSafeAreaInsets();
-  const { categories, accounts, limits, transactions, plannedExpenses, incomeByMonth, setMonthlyIncome } = useData();
+  const { categories, limits, transactions, plannedExpenses, incomeByMonth, setMonthlyIncome } = useData();
 
   const currentMonth = useMemo(() => monthKeyOf(new Date()), []);
   const spent = useMemo(() => spentByCategory(transactions, currentMonth), [transactions, currentMonth]);
@@ -36,7 +37,8 @@ export default function PlanificarScreen() {
   const spentPct = overall ? Math.min(1, totalSpent / overall) : 0;
   const plannedPct = overall ? Math.min(1, totalPlanned / overall) : 0;
 
-  const accById = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, a])), [accounts]);
+  const fixedPlans = plannedExpenses.filter((p) => p.fixed);
+  const mobilePlans = plannedExpenses.filter((p) => !p.fixed);
 
   return (
     <ScrollView
@@ -125,38 +127,49 @@ export default function PlanificarScreen() {
             })}
           </View>
 
-          <Text style={styles.sectionTitle}>Tus gastos planeados</Text>
-          <View style={[styles.card, shadow.card]}>
-            {plannedExpenses.map((p, i) => {
-              const cat = p.categoryId ? categories.find((c) => c.id === p.categoryId) ?? null : null;
-              const acc = accById[p.accountId];
-              return (
-                <View key={p.id} style={[styles.planRow, i === plannedExpenses.length - 1 && styles.planRowLast]}>
-                  <View style={styles.planRowLeft}>
-                    <CategoryAvatar
-                      initial={cat ? categoryInitial(cat.name) : '$'}
-                      color={cat ? categoryColor(cat.hue) : colors.secondary}
-                      soft={cat ? categorySoft(cat.hue) : colors.pageBg}
-                      size={26}
-                      radius={8}
-                      fontSize={12}
-                    />
-                    <View style={{ flexShrink: 1 }}>
-                      <Text style={styles.planDesc}>{p.description}</Text>
-                      <Text style={styles.planSub}>
-                        {acc?.name ?? ''}
-                        {cat ? ` · ${cat.name}` : ''}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={styles.planAmount}>{fmtArs(p.amount)}</Text>
-                </View>
-              );
-            })}
-          </View>
+          {fixedPlans.length > 0 && (
+            <>
+              <Text style={styles.sectionTitle}>Gastos fijos</Text>
+              <View style={[styles.card, shadow.card]}>
+                {fixedPlans.map((p, i) => renderPlanRow(p, i === fixedPlans.length - 1, categories))}
+              </View>
+            </>
+          )}
+
+          {mobilePlans.length > 0 && (
+            <>
+              <Text style={styles.sectionTitle}>Gastos móviles</Text>
+              <View style={[styles.card, shadow.card]}>
+                {mobilePlans.map((p, i) => renderPlanRow(p, i === mobilePlans.length - 1, categories))}
+              </View>
+            </>
+          )}
         </>
       )}
     </ScrollView>
+  );
+}
+
+function renderPlanRow(p: PlannedExpense, isLast: boolean, categories: Category[]) {
+  const cat = p.categoryId ? categories.find((c) => c.id === p.categoryId) ?? null : null;
+  return (
+    <View key={p.id} style={[styles.planRow, isLast && styles.planRowLast]}>
+      <View style={styles.planRowLeft}>
+        <CategoryAvatar
+          initial={cat ? categoryInitial(cat.name) : '$'}
+          color={cat ? categoryColor(cat.hue) : colors.secondary}
+          soft={cat ? categorySoft(cat.hue) : colors.pageBg}
+          size={26}
+          radius={8}
+          fontSize={12}
+        />
+        <View style={{ flexShrink: 1 }}>
+          <Text style={styles.planDesc}>{p.description}</Text>
+          {cat && <Text style={styles.planSub}>{cat.name}</Text>}
+        </View>
+      </View>
+      <Text style={styles.planAmount}>{fmtArs(p.amount)}</Text>
+    </View>
   );
 }
 

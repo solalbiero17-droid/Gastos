@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,25 +21,18 @@ export default function PlanExpenseScreen() {
   const [description, setDescription] = useState('');
   const [currency, setCurrency] = useState<Currency>('ARS');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
-  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+  const [fixed, setFixed] = useState(false);
   const [amountStr, setAmountStr] = useState('');
 
   const isUsd = currency === 'USD';
   const showCats = !isUsd;
   const amount = parseInt(amountStr || '0', 10);
   const selectedCategory = selectedCategoryId ? categories.find((c) => c.id === selectedCategoryId) ?? null : null;
-
-  const accountsForCurrency = useMemo(() => accounts.filter((a) => a.currency === currency), [accounts, currency]);
-
-  useEffect(() => {
-    if (!accountsForCurrency.some((a) => a.id === selectedAccountId)) {
-      setSelectedAccountId(accountsForCurrency[0]?.id ?? null);
-    }
-  }, [accountsForCurrency, selectedAccountId]);
+  const accountId = accounts.find((a) => a.currency === currency)?.id;
 
   const goHome = () => router.replace('/(tabs)');
 
-  const canConfirm = description.trim().length > 0 && amount > 0 && (!showCats || !!selectedCategory) && !!selectedAccountId;
+  const canConfirm = description.trim().length > 0 && amount > 0 && (!showCats || !!selectedCategory) && !!accountId;
 
   const handleKey = (k: string) => {
     setAmountStr((prev) => {
@@ -50,15 +43,16 @@ export default function PlanExpenseScreen() {
   };
 
   const handleConfirm = async () => {
-    if (!canConfirm || !selectedAccountId) return;
+    if (!canConfirm || !accountId) return;
     await addPlannedExpense({
       description: description.trim(),
       amount,
       currency,
       categoryId: isUsd ? null : selectedCategoryId,
-      accountId: selectedAccountId,
+      accountId,
+      fixed,
     });
-    showToast(`Guardamos "${description.trim()}" como gasto planeado.`);
+    showToast(`Guardamos "${description.trim()}" como gasto ${fixed ? 'fijo' : 'móvil'}.`);
     goHome();
   };
 
@@ -123,19 +117,25 @@ export default function PlanExpenseScreen() {
           </View>
         )}
 
-        <View style={styles.chipsWrap}>
-          {accountsForCurrency.map((a) => {
-            const sel = selectedAccountId === a.id;
-            return (
-              <Pressable
-                key={a.id}
-                onPress={() => setSelectedAccountId(a.id)}
-                style={[styles.accChip, { backgroundColor: sel ? colors.ink : colors.pageBg }]}
-              >
-                <Text style={[styles.accChipLabel, { color: sel ? '#fff' : '#5c574d' }]}>{a.name}</Text>
-              </Pressable>
-            );
-          })}
+        <Text style={styles.fixedLabel}>¿Es un gasto fijo?</Text>
+        <Text style={styles.fixedHint}>
+          {fixed
+            ? 'Un gasto fijo se repite todos los meses (ej: alquiler) — después de confirmarlo, vuelve a aparecer para el mes siguiente.'
+            : 'Un gasto móvil es puntual — una vez confirmado, desaparece de la lista.'}
+        </Text>
+        <View style={styles.fixedRow}>
+          <Pressable
+            onPress={() => setFixed(false)}
+            style={[styles.fixedChip, { backgroundColor: !fixed ? colors.ink : colors.pageBg }]}
+          >
+            <Text style={[styles.fixedChipLabel, { color: !fixed ? '#fff' : '#5c574d' }]}>Móvil</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setFixed(true)}
+            style={[styles.fixedChip, { backgroundColor: fixed ? colors.ink : colors.pageBg }]}
+          >
+            <Text style={[styles.fixedChipLabel, { color: fixed ? '#fff' : '#5c574d' }]}>Fijo</Text>
+          </Pressable>
         </View>
 
         <View style={styles.bottomBlock}>
@@ -237,13 +237,34 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'Nunito_800ExtraBold',
   },
-  accChip: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+  fixedLabel: {
+    fontSize: 13,
+    fontFamily: 'Nunito_800ExtraBold',
+    color: colors.secondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    textAlign: 'center',
+  },
+  fixedHint: {
+    fontSize: 12,
+    fontFamily: 'Nunito_600SemiBold',
+    color: colors.secondary,
+    textAlign: 'center',
+    lineHeight: 16,
+    marginTop: -6,
+  },
+  fixedRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  fixedChip: {
+    paddingVertical: 8,
+    paddingHorizontal: 20,
     borderRadius: radii.pill,
   },
-  accChipLabel: {
-    fontSize: 12,
+  fixedChipLabel: {
+    fontSize: 13,
     fontFamily: 'Nunito_800ExtraBold',
   },
   bottomBlock: {

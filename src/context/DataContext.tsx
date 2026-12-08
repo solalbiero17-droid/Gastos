@@ -16,16 +16,51 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'uber', name: 'Uber', hue: 285 },
 ];
 
+/** Only two buckets, ever — no named banks/wallets. Any screen that used to
+ * let the user pick "which account" now just picks a currency, since there's
+ * exactly one account per currency. */
 export const DEFAULT_ACCOUNTS: Account[] = [
-  { id: 'efectivo', name: 'Efectivo', currency: 'ARS', hue: 60, baseBalance: 0 },
-  { id: 'bbva', name: 'BBVA', currency: 'ARS', hue: 250, baseBalance: 0 },
-  { id: 'mp', name: 'MercadoPago', currency: 'ARS', hue: 200, baseBalance: 0 },
-  { id: 'dni', name: 'Cuenta DNI', currency: 'ARS', hue: 320, baseBalance: 0 },
-  { id: 'galicia', name: 'Galicia', currency: 'ARS', hue: 25, baseBalance: 0 },
-  { id: 'papa', name: 'Plata Papá', currency: 'ARS', hue: 145, baseBalance: 0 },
-  { id: 'usdwf', name: 'Dólares Wells Fargo', currency: 'USD', hue: 285, baseBalance: 0 },
-  { id: 'usdef', name: 'Dólares efectivo', currency: 'USD', hue: 100, baseBalance: 0 },
+  { id: 'ars', name: 'Pesos', currency: 'ARS', hue: 145, baseBalance: 0 },
+  { id: 'usd', name: 'Dólares', currency: 'USD', hue: 285, baseBalance: 0 },
 ];
+
+const FIXED_ACCOUNT_IDS = new Set(['ars', 'usd']);
+
+/** One-time migration for accounts created before the app collapsed everything
+ * into two currency buckets: folds every old named account's balance into
+ * the matching fixed one (ars/usd), and remaps every transaction's/planned
+ * expense's accountId so historical data keeps adding up correctly. Each old
+ * account's baseBalance carries over (summed by currency); transactions are
+ * never double-counted since their deltas against the new fixed ids are the
+ * same deltas they always had. */
+function migrateToFixedAccounts(
+  config: ConfigDoc,
+  transactions: Transaction[],
+  plannedExpenses: PlannedExpense[]
+): { config: ConfigDoc; transactions: Transaction[]; plannedExpenses: PlannedExpense[] } {
+  const needsMigration = config.accounts.length > 0 && config.accounts.some((a) => !FIXED_ACCOUNT_IDS.has(a.id));
+  if (!needsMigration) return { config, transactions, plannedExpenses };
+
+  const oldAccounts = config.accounts;
+  const remap = (id: string): string => (oldAccounts.find((a) => a.id === id)?.currency === 'USD' ? 'usd' : 'ars');
+  const arsBase = oldAccounts.filter((a) => a.currency === 'ARS').reduce((s, a) => s + a.baseBalance, 0);
+  const usdBase = oldAccounts.filter((a) => a.currency === 'USD').reduce((s, a) => s + a.baseBalance, 0);
+
+  const nextAccounts: Account[] = [
+    { id: 'ars', name: 'Pesos', currency: 'ARS', hue: 145, baseBalance: arsBase },
+    { id: 'usd', name: 'Dólares', currency: 'USD', hue: 285, baseBalance: usdBase },
+  ];
+
+  return {
+    config: { ...config, accounts: nextAccounts },
+    transactions: transactions.map((t) => ({
+      ...t,
+      accountId: remap(t.accountId),
+      toAccountId: t.toAccountId ? remap(t.toAccountId) : t.toAccountId,
+    })),
+    plannedExpenses: plannedExpenses.map((p) => ({ ...p, accountId: remap(p.accountId) })),
+  };
+}
 
 interface ConfigDoc {
   categories: Category[];
@@ -97,13 +132,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         readJson(StorageKeys.plannedExpenses, [] as PlannedExpense[]),
         readJson(StorageKeys.incomeByMonth, {} as Record<string, number>),
       ]);
+      // Older planned expenses predate the fijo/móvil split and have no `fixed` field.
+      const normalizedPlanned = pe.map((plan) => ({ ...plan, fixed: plan.fixed ?? false }));
+      const migrated = migrateToFixedAccounts(c, t, normalizedPlanned);
+
       setProfile(p);
-      setConfig(c);
-      setTransactions(t);
+      setConfig(migrated.config);
+      setTransactions(migrated.transactions);
       setGoals(g);
-      setPlannedExpenses(pe);
+      setPlannedExpenses(migrated.plannedExpenses);
       setIncomeByMonth(inc);
       setLoading(false);
+
+      if (migrated.config !== c) {
+        await Promise.all([
+          writeJson(StorageKeys.config, migrated.config),
+          writeJson(StorageKeys.transactions, migrated.transactions),
+          writeJson(StorageKeys.plannedExpenses, migrated.plannedExpenses),
+        ]);
+      }
     })();
   }, []);
 
@@ -228,7 +275,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             createdAt: Date.now(),
           },
         ];
-        const nextPlans = plannedExpenses.filter((p) => p.id !== id);
+        // A gasto fijo recurs, so it stays in the list (ready for next month)
+        // instead of being removed like a one-off gasto móvil.
+        const nextPlans = plan.fixed
+          ? plannedExpenses.map((p) =>
+              p.id === id ? { ...p, amount: finalAmount, lastConfirmedMonth: monthKey(new Date()) } : p
+            )
+          : plannedExpenses.filter((p) => p.id !== id);
         setTransactions(nextTransactions);
         setPlannedExpenses(nextPlans);
         await Promise.all([

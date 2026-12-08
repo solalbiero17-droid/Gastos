@@ -15,9 +15,6 @@ export default function AccountsScreen() {
   const { accounts, categories, transactions, setAccountBalance, addCategory, removeCategory } = useData();
   const [newCatName, setNewCatName] = useState('');
 
-  const arsAccounts = accounts.filter((a) => a.currency === 'ARS');
-  const usdAccounts = accounts.filter((a) => a.currency === 'USD');
-
   const handleAddCategory = () => {
     const name = newCatName.trim();
     if (!name) return;
@@ -54,18 +51,13 @@ export default function AccountsScreen() {
         <Pressable onPress={() => router.back()} style={[styles.backButton, shadow.card]}>
           <Text style={styles.backIcon}>←</Text>
         </Pressable>
-        <Text style={styles.title}>Cuentas y categorías</Text>
+        <Text style={styles.title}>Tu plata y categorías</Text>
       </View>
-      <Text style={styles.subtitle}>Ajustá el saldo de tus cuentas o tus categorías.</Text>
+      <Text style={styles.subtitle}>Ajustá cuánto tenés en pesos y dólares, o tus categorías.</Text>
 
-      <Text style={styles.sectionLabel}>En pesos</Text>
+      <Text style={styles.sectionLabel}>Tu plata</Text>
       <View style={[styles.card, shadow.card]}>
-        {arsAccounts.map((a, i) => renderAccountRow(a, i === arsAccounts.length - 1))}
-      </View>
-
-      <Text style={styles.sectionLabel}>En dólares</Text>
-      <View style={[styles.card, shadow.card]}>
-        {usdAccounts.map((a, i) => renderAccountRow(a, i === usdAccounts.length - 1))}
+        {accounts.map((a, i) => renderAccountRow(a, i === accounts.length - 1))}
       </View>
 
       <Text style={styles.sectionLabel}>Tus categorías</Text>
