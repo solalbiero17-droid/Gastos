@@ -44,13 +44,22 @@ export default function PlanificarScreen() {
   const plannedPct = overall ? Math.min(1, totalPlanned / overall) : 0;
 
   // Pie: how this month's income splits across fijos / móviles / lo que queda
-  // libre — a budget allocation, not a reconciliation of actual spending (the
-  // dark cards above already cover that in detail).
-  const freeMoney = income - totalFixed - totalMobile;
-  const pieTotal = Math.max(income, totalFixed + totalMobile);
+  // libre. "Gastos móviles" here means every gasto that isn't a gasto fijo —
+  // not just the pending planned ones, but everything she's already logged
+  // this month that doesn't belong to a fijo (one-off purchases she never
+  // planned, plus confirmed móvil plans, which lose their plan record once
+  // confirmed). totalSpent already includes a confirmed fijo's cost, so it's
+  // subtracted back out here to avoid counting it under both slices.
+  const totalFixedConfirmedThisMonth = useMemo(
+    () => fixedPlans.filter((p) => p.lastConfirmedMonth === currentMonth).reduce((sum, p) => sum + p.amount, 0),
+    [fixedPlans, currentMonth]
+  );
+  const pieMobile = Math.max(0, totalSpent - totalFixedConfirmedThisMonth) + totalMobile;
+  const freeMoney = income - totalFixed - pieMobile;
+  const pieTotal = Math.max(income, totalFixed + pieMobile);
   const pieData = [
     { label: 'Gastos fijos', value: totalFixed, color: colors.violet, valueLabel: fmtArs(totalFixed) },
-    { label: 'Gastos móviles', value: totalMobile, color: colors.warn, valueLabel: fmtArs(totalMobile) },
+    { label: 'Gastos móviles', value: pieMobile, color: colors.warn, valueLabel: fmtArs(pieMobile) },
     { label: 'Plata libre', value: Math.max(0, freeMoney), color: colors.green, valueLabel: fmtArs(Math.max(0, freeMoney)) },
   ];
 

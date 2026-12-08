@@ -13,12 +13,15 @@ export interface PieSlice {
 /** Donut chart built from stacked SVG circle strokes (the classic
  * strokeDasharray/strokeDashoffset trick) — no arc-path math needed for a
  * handful of slices. Slices are shares of `total` (not necessarily the sum
- * of `data`, so an "unallocated" remainder can be implied by leaving a gap). */
+ * of `data`, so an "unallocated" remainder can be implied by leaving a gap).
+ * The legend sits below the donut, full-width, instead of squeezed beside
+ * it — a side column is too narrow on a real phone for a label like
+ * "Gastos móviles" to fit without wrapping. */
 export function PieChart({
   data,
   total,
-  size = 180,
-  strokeWidth = 28,
+  size = 160,
+  strokeWidth = 26,
 }: {
   data: PieSlice[];
   total: number;
@@ -72,15 +75,16 @@ export function PieChart({
 
       <View style={styles.legend}>
         {data.map((d, i) => (
-          <View key={i} style={styles.legendItem}>
-            <View style={styles.legendTop}>
+          <View key={i} style={[styles.legendRow, i === data.length - 1 && styles.legendRowLast]}>
+            <View style={styles.legendLeft}>
               <View style={[styles.dot, { backgroundColor: d.color }]} />
               <Text style={styles.legendLabel} numberOfLines={1}>
                 {d.label}
               </Text>
-              <Text style={styles.legendPct}>{pct(d.value)}%</Text>
             </View>
-            <Text style={styles.legendValue}>{d.valueLabel}</Text>
+            <Text style={styles.legendValue} numberOfLines={1}>
+              {d.valueLabel} · {pct(d.value)}%
+            </Text>
           </View>
         ))}
       </View>
@@ -90,22 +94,30 @@ export function PieChart({
 
 const styles = StyleSheet.create({
   wrap: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 20,
+    gap: 16,
   },
   legend: {
-    flex: 1,
+    width: '100%',
+  },
+  legendRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     gap: 10,
-    minWidth: 0,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
   },
-  legendItem: {
-    gap: 2,
+  legendRowLast: {
+    borderBottomWidth: 0,
   },
-  legendTop: {
+  legendLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 8,
+    flexShrink: 1,
+    minWidth: 0,
   },
   dot: {
     width: 10,
@@ -113,22 +125,16 @@ const styles = StyleSheet.create({
     borderRadius: 99,
   },
   legendLabel: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontFamily: 'Nunito_700Bold',
     color: colors.secondary,
     flexShrink: 1,
     minWidth: 0,
   },
-  legendPct: {
-    fontSize: 12.5,
+  legendValue: {
+    fontSize: 13,
     fontFamily: 'Nunito_900Black',
     color: colors.ink,
-    marginLeft: 'auto',
-  },
-  legendValue: {
-    fontSize: 12,
-    fontFamily: 'Nunito_700Bold',
-    color: colors.secondary,
-    marginLeft: 17,
+    flexShrink: 0,
   },
 });
