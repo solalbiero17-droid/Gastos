@@ -8,15 +8,7 @@ import { PieChart } from '../../src/components/PieChart';
 import { colors, radii, shadow } from '../../src/constants/theme';
 import { categoryColor, categorySoft } from '../../src/utils/oklch';
 import { fmtArs, fmtSigned, monthKey as monthKeyOf, monthTitle } from '../../src/utils/format';
-import {
-  categoryInitial,
-  incomeForMonth,
-  overallLimit,
-  plannedByCategory,
-  plannedTotal,
-  spentByCategory,
-  spentTotalForMonth,
-} from '../../src/utils/derived';
+import { categoryInitial, incomeForMonth, overallLimit, plannedTotal, spentTotalForMonth } from '../../src/utils/derived';
 import type { Category, PlannedExpense } from '../../src/types';
 
 export default function PlanificarScreen() {
@@ -24,7 +16,6 @@ export default function PlanificarScreen() {
   const { categories, limits, transactions, plannedExpenses } = useData();
 
   const currentMonth = useMemo(() => monthKeyOf(new Date()), []);
-  const spent = useMemo(() => spentByCategory(transactions, currentMonth), [transactions, currentMonth]);
   const totalSpent = useMemo(() => spentTotalForMonth(transactions, currentMonth), [transactions, currentMonth]);
 
   const fixedPlans = plannedExpenses.filter((p) => p.fixed);
@@ -39,7 +30,6 @@ export default function PlanificarScreen() {
     () => plannedExpenses.filter((p) => !(p.fixed && p.lastConfirmedMonth === currentMonth)),
     [plannedExpenses, currentMonth]
   );
-  const plannedByCat = useMemo(() => plannedByCategory(pendingPlans), [pendingPlans]);
   const totalPlanned = useMemo(() => plannedTotal(pendingPlans), [pendingPlans]);
   const overall = useMemo(() => overallLimit(limits), [limits]);
 
@@ -116,37 +106,6 @@ export default function PlanificarScreen() {
         <Text style={styles.spentLine}>
           Ya gastaste {fmtArs(totalSpent)} · tenés planeados {fmtArs(totalPlanned)}
         </Text>
-      </View>
-
-      <Text style={styles.sectionTitle}>Categorías</Text>
-      <View style={styles.grid}>
-        {categories.map((c) => {
-          const sp = spent[c.id] || 0;
-          const pl = plannedByCat[c.id] || 0;
-          const lim = limits[c.id] ?? 0;
-          const projRemaining = lim - sp - pl;
-          const spPct = lim ? Math.min(1, sp / lim) : 0;
-          const plPct = lim ? Math.min(1, pl / lim) : 0;
-          const color = categoryColor(c.hue);
-          const soft = categorySoft(c.hue);
-          return (
-            <View key={c.id} style={[styles.catCard, shadow.card]}>
-              <View style={styles.catCardHeader}>
-                <CategoryAvatar initial={categoryInitial(c.name)} color={color} soft={soft} />
-                <Text style={styles.catName}>{c.name}</Text>
-              </View>
-              <Text style={[styles.catRemaining, { color: projRemaining < 0 ? colors.red : colors.ink }]}>
-                {fmtSigned(projRemaining, 'ARS')}
-              </Text>
-              <DualProgressBar pct={spPct} projPct={plPct} color={color} />
-              <Text style={styles.catSpentLine}>
-                {pl > 0
-                  ? `${fmtArs(sp)} gastado + ${fmtArs(pl)} planeado de ${fmtArs(lim)}`
-                  : `${fmtArs(sp)} de ${fmtArs(lim)}`}
-              </Text>
-            </View>
-          );
-        })}
       </View>
 
       {totalPlanned === 0 && (
@@ -316,38 +275,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Nunito_700Bold',
     color: colors.redSoftText,
     textAlign: 'center',
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  catCard: {
-    width: '47.5%',
-    backgroundColor: colors.surface,
-    borderRadius: radii.card,
-    padding: 14,
-    gap: 8,
-  },
-  catCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  catName: {
-    fontSize: 13.5,
-    fontFamily: 'Nunito_800ExtraBold',
-    color: colors.ink,
-    flexShrink: 1,
-  },
-  catRemaining: {
-    fontSize: 19,
-    fontFamily: 'Nunito_900Black',
-  },
-  catSpentLine: {
-    fontSize: 11,
-    fontFamily: 'Nunito_600SemiBold',
-    color: colors.secondary,
   },
   card: {
     backgroundColor: colors.surface,
