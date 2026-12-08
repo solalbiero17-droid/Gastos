@@ -100,6 +100,7 @@ interface DataContextValue {
   updateTransaction: (id: string, tx: Omit<Transaction, 'id'>) => Promise<void>;
   removeTransaction: (id: string) => Promise<void>;
   addGoal: (name: string, target: number) => Promise<void>;
+  removeGoal: (id: string) => Promise<void>;
   contributeToGoal: (goalId: string, amount: number) => Promise<void>;
   addPlannedExpense: (plan: Omit<PlannedExpense, 'id' | 'createdAt'>) => Promise<void>;
   removePlannedExpense: (id: string) => Promise<void>;
@@ -232,6 +233,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const hues = [25, 60, 145, 200, 250, 285, 320];
         const hue = hues[goals.length % hues.length];
         const next = [...goals, { id: 'g' + Date.now(), name, target, saved: 0, hue }];
+        setGoals(next);
+        await writeJson(StorageKeys.goals, next);
+      },
+      removeGoal: async (id) => {
+        const next = goals.filter((g) => g.id !== id);
         setGoals(next);
         await writeJson(StorageKeys.goals, next);
       },

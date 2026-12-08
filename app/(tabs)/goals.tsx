@@ -13,7 +13,7 @@ import { accountBalance, goalViews, incomeForMonth, overallLimit, spentByCategor
 
 export default function GoalsScreen() {
   const insets = useSafeAreaInsets();
-  const { accounts, transactions, limits, goals, addGoal, contributeToGoal } = useData();
+  const { accounts, transactions, limits, goals, addGoal, removeGoal, contributeToGoal } = useData();
   const { toast, showToast } = useToast();
 
   const [aportVals, setAportVals] = useState<Record<string, string>>({});
@@ -29,8 +29,7 @@ export default function GoalsScreen() {
   const arsAccounts = accounts.filter((a) => a.currency === 'ARS');
   const usdAccounts = accounts.filter((a) => a.currency === 'USD');
   const totalArs = arsAccounts.reduce((sum, a) => sum + accountBalance(a, transactions), 0);
-  const usdWf = accounts.find((a) => a.id === 'usdwf');
-  const usdEf = accounts.find((a) => a.id === 'usdef');
+  const totalUsd = usdAccounts.reduce((sum, a) => sum + accountBalance(a, transactions), 0);
 
   const goalList = useMemo(() => goalViews(goals, leftover), [goals, leftover]);
   const canAddGoal = goalName.trim().length > 0 && (parseInt(goalTarget || '0', 10) || 0) > 0;
@@ -56,6 +55,11 @@ export default function GoalsScreen() {
     showToast(`Meta "${name}" creada.`);
   };
 
+  const handleRemoveGoal = async (id: string, name: string) => {
+    await removeGoal(id);
+    showToast(`Meta "${name}" eliminada.`);
+  };
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.appBg }}
@@ -77,16 +81,8 @@ export default function GoalsScreen() {
 
       <View style={[styles.summaryCard, shadow.card]}>
         <View>
-          <Text style={styles.summaryLabel}>Dólares Wells Fargo</Text>
-          <Text style={[styles.summaryValue, { color: colors.violet }]}>
-            {usdWf ? fmtUsd(accountBalance(usdWf, transactions)) : '—'}
-          </Text>
-        </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text style={styles.summaryLabel}>Dólares efectivo</Text>
-          <Text style={[styles.summaryValue, { color: colors.violet }]}>
-            {usdEf ? fmtUsd(accountBalance(usdEf, transactions)) : '—'}
-          </Text>
+          <Text style={styles.summaryLabel}>Total en dólares</Text>
+          <Text style={[styles.summaryValue, { color: colors.violet }]}>{fmtUsd(totalUsd)}</Text>
         </View>
       </View>
 
@@ -118,6 +114,9 @@ export default function GoalsScreen() {
               />
               <Pressable onPress={() => handleContribute(g.id, g.name)} style={[styles.aportButton, { backgroundColor: soft }]}>
                 <Text style={[styles.aportButtonLabel, { color }]}>+ Aportar</Text>
+              </Pressable>
+              <Pressable onPress={() => handleRemoveGoal(g.id, g.name)} style={styles.goalRemoveButton}>
+                <Text style={styles.goalRemoveLabel}>✕</Text>
               </Pressable>
             </View>
             <DualProgressBar pct={g.pct} projPct={g.target ? g.projected / g.target : 0} color={color} />
@@ -272,6 +271,19 @@ const styles = StyleSheet.create({
   aportButtonLabel: {
     fontSize: 12,
     fontFamily: 'Nunito_800ExtraBold',
+  },
+  goalRemoveButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    backgroundColor: colors.divider,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  goalRemoveLabel: {
+    fontSize: 11,
+    fontFamily: 'Nunito_900Black',
+    color: colors.secondary,
   },
   goalLine: {
     fontSize: 12.5,

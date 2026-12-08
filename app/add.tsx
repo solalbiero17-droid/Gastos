@@ -35,6 +35,9 @@ export default function AddScreen() {
   );
   const [discount, setDiscount] = useState(existingTx?.discount ?? 0);
   const [amountStr, setAmountStr] = useState(existingTx ? String(existingTx.amount) : '');
+  const [description, setDescription] = useState(
+    existingTx && existingTx.type !== 'transferencia' ? existingTx.note : ''
+  );
 
   const [fromAccountId, setFromAccountId] = useState<string | null>(
     existingTx?.type === 'transferencia' ? existingTx.accountId : null
@@ -152,7 +155,7 @@ export default function AddScreen() {
     }
 
     if (!selectedAccountId) return;
-    const note = isUsd
+    const defaultNote = isUsd
       ? isGasto
         ? 'Gasto en dólares'
         : 'Ingreso en dólares'
@@ -161,6 +164,7 @@ export default function AddScreen() {
         ? `${selectedCategory!.name} (${discount}% off)`
         : selectedCategory!.name
       : 'Ingreso';
+    const note = description.trim() || defaultNote;
 
     const payload = {
       type,
@@ -308,6 +312,15 @@ export default function AddScreen() {
               <Text style={styles.discLine}>Con {discount}% off pagás {fmtArs(finalAmount)}</Text>
             )}
           </View>
+        )}
+
+        {!isTransfer && (
+          <TextField
+            value={description}
+            onChangeText={setDescription}
+            placeholder="Descripción (opcional)"
+            style={styles.descInput}
+          />
         )}
 
         {isTransfer ? (
@@ -526,6 +539,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'Nunito_800ExtraBold',
     color: colors.green,
+  },
+  descInput: {
+    backgroundColor: colors.surface,
+    fontSize: 14,
   },
   swapRow: {
     flexDirection: 'row',
