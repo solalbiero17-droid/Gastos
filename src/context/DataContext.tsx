@@ -270,6 +270,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             amount: finalAmount,
             note: plan.description,
             createdAt: Date.now(),
+            planId: plan.id,
           },
         ];
         // A gasto fijo recurs, so it stays in the list (ready for next month)

@@ -38,6 +38,10 @@ export interface Transaction {
   toAmount?: number;
   /** transferencia only: exchange rate applied when accountId/toAccountId currencies differ. */
   exchangeRate?: number;
+  /** Set when this transaction came from confirming a gasto fijo — lets the
+   * app chart how that fijo's amount has moved month to month (e.g. rent
+   * paid in USD, re-priced in pesos as the exchange rate moves). */
+  planId?: string;
 }
 
 export interface Goal {

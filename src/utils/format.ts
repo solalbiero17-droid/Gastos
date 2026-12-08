@@ -50,6 +50,15 @@ export function monthLabel(key: string, currentKey: string): string {
   return `${MONTH_ABBR[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+/** Short month label for tight spaces (chart axes, etc.) — "Dic" within the
+ * current year, else "Dic 25". */
+export function monthAbbr(key: string, currentKey: string): string {
+  const d = monthKeyToDate(key);
+  const currentYear = monthKeyToDate(currentKey).getFullYear();
+  const abbr = MONTH_ABBR[d.getMonth()];
+  return d.getFullYear() === currentYear ? abbr : `${abbr} ${String(d.getFullYear()).slice(2)}`;
+}
+
 export function monthTitle(key: string): string {
   const d = monthKeyToDate(key);
   const name = MONTH_NAMES[d.getMonth()];

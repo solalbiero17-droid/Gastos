@@ -53,6 +53,7 @@ export default function RootLayout() {
                 <Stack.Screen name="plan" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="limits" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="accounts" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="plan-history" options={{ animation: 'slide_from_right' }} />
               </Stack>
             </View>
           </ToastProvider>

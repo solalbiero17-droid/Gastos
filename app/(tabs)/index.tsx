@@ -21,12 +21,14 @@ function PlannedExpenseCard({
   currentMonth,
   onConfirm,
   onRemove,
+  onViewHistory,
 }: {
   plan: PlannedExpense;
   category: Category | null;
   currentMonth: string;
   onConfirm: (id: string, amount: number) => void;
   onRemove: (id: string) => void;
+  onViewHistory: (id: string) => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [amountStr, setAmountStr] = useState(String(plan.amount));
@@ -47,6 +49,12 @@ function PlannedExpenseCard({
         </View>
         <Text style={styles.planAmount}>{fmt(plan.amount, plan.currency)}</Text>
       </View>
+
+      {plan.fixed && (
+        <Pressable onPress={() => onViewHistory(plan.id)}>
+          <Text style={styles.planHistoryLink}>📈 Ver evolución mes a mes</Text>
+        </Pressable>
+      )}
 
       {confirmedThisMonth ? (
         <View style={styles.planActions}>
@@ -124,6 +132,7 @@ export default function HomeScreen() {
       onRemove={async (id) => {
         await removePlannedExpense(id);
       }}
+      onViewHistory={(id) => router.push(`/plan-history?id=${id}`)}
     />
   );
 
@@ -349,6 +358,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Nunito_900Black',
     color: colors.secondary,
+  },
+  planHistoryLink: {
+    fontSize: 12,
+    fontFamily: 'Nunito_700Bold',
+    color: colors.violet,
   },
   planActions: {
     flexDirection: 'row',
