@@ -44,23 +44,28 @@ export default function PlanificarScreen() {
   const avgRate = rate ? (rate.compra + rate.venta) / 2 : null;
   const incomeRemainingUsd = avgRate ? incomeRemaining / avgRate : null;
 
-  const projectedTotal = totalSpent + totalPlanned;
+  // Gastos fijos (alquiler, suscripciones) never came out of a category
+  // limit — those límites (Comida, Ropa, ...) were only ever sized for
+  // discretionary spending — so "según tus límites" tracks only non-fijo
+  // gasto: what's actually been spent outside a fijo, plus whatever móvil
+  // is still pending.
+  const totalFixedConfirmedThisMonth = useMemo(
+    () => fixedPlans.filter((p) => p.lastConfirmedMonth === currentMonth).reduce((sum, p) => sum + p.amount, 0),
+    [fixedPlans, currentMonth]
+  );
+  const spentExclFixed = Math.max(0, totalSpent - totalFixedConfirmedThisMonth);
+  const projectedTotal = spentExclFixed + totalMobile;
   const projectedRemaining = overall - projectedTotal;
-  const spentPct = overall ? Math.min(1, totalSpent / overall) : 0;
-  const plannedPct = overall ? Math.min(1, totalPlanned / overall) : 0;
+  const spentPct = overall ? Math.min(1, spentExclFixed / overall) : 0;
+  const plannedPct = overall ? Math.min(1, totalMobile / overall) : 0;
 
   // Pie: how this month's income splits across fijos / móviles / lo que queda
   // libre. "Gastos móviles" here means every gasto that isn't a gasto fijo —
   // not just the pending planned ones, but everything she's already logged
   // this month that doesn't belong to a fijo (one-off purchases she never
   // planned, plus confirmed móvil plans, which lose their plan record once
-  // confirmed). totalSpent already includes a confirmed fijo's cost, so it's
-  // subtracted back out here to avoid counting it under both slices.
-  const totalFixedConfirmedThisMonth = useMemo(
-    () => fixedPlans.filter((p) => p.lastConfirmedMonth === currentMonth).reduce((sum, p) => sum + p.amount, 0),
-    [fixedPlans, currentMonth]
-  );
-  const pieMobile = Math.max(0, totalSpent - totalFixedConfirmedThisMonth) + totalMobile;
+  // confirmed) — exactly what projectedTotal above already is.
+  const pieMobile = projectedTotal;
   const freeMoney = income - totalFixed - pieMobile;
   const pieTotal = Math.max(income, totalFixed + pieMobile);
   const pieData = [
@@ -122,7 +127,7 @@ export default function PlanificarScreen() {
         </Text>
         <DualProgressBar pct={spentPct} projPct={plannedPct} color={colors.ok} height={10} />
         <Text style={styles.spentLine}>
-          Ya gastaste {fmtArs(totalSpent)} · tenés planeados {fmtArs(totalPlanned)}
+          Ya gastaste {fmtArs(spentExclFixed)} · tenés planeados {fmtArs(totalMobile)}
         </Text>
       </View>
 
