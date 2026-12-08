@@ -4,12 +4,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useData } from '../../src/context/DataContext';
 import { DualProgressBar } from '../../src/components/ProgressBar';
 import { CategoryAvatar } from '../../src/components/CategoryAvatar';
-import { TextField } from '../../src/components/TextField';
 import { colors, radii, shadow } from '../../src/constants/theme';
 import { categoryColor, categorySoft } from '../../src/utils/oklch';
 import { fmtArs, fmtSigned, monthKey as monthKeyOf, monthTitle } from '../../src/utils/format';
 import {
   categoryInitial,
+  incomeForMonth,
   overallLimit,
   plannedByCategory,
   plannedTotal,
@@ -20,7 +20,7 @@ import type { Category, PlannedExpense } from '../../src/types';
 
 export default function PlanificarScreen() {
   const insets = useSafeAreaInsets();
-  const { categories, limits, transactions, plannedExpenses, incomeByMonth, setMonthlyIncome } = useData();
+  const { categories, limits, transactions, plannedExpenses } = useData();
 
   const currentMonth = useMemo(() => monthKeyOf(new Date()), []);
   const spent = useMemo(() => spentByCategory(transactions, currentMonth), [transactions, currentMonth]);
@@ -29,7 +29,9 @@ export default function PlanificarScreen() {
   const totalPlanned = useMemo(() => plannedTotal(plannedExpenses), [plannedExpenses]);
   const overall = useMemo(() => overallLimit(limits), [limits]);
 
-  const income = incomeByMonth[currentMonth] ?? 0;
+  // Sums the "Ingreso" transactions she's already logged this month, rather than
+  // asking her to type the same number in a second time.
+  const income = useMemo(() => incomeForMonth(transactions, currentMonth), [transactions, currentMonth]);
   const incomeRemaining = income - totalSpent - totalPlanned;
 
   const projectedTotal = totalSpent + totalPlanned;
@@ -49,18 +51,11 @@ export default function PlanificarScreen() {
       <Text style={styles.subtitle}>Así quedaría el mes si confirmás todos tus gastos planeados.</Text>
 
       <Text style={styles.sectionLabel}>Tu ingreso de {monthTitle(currentMonth)}</Text>
-      <Text style={styles.sectionHint}>Varía de mes a mes, así que lo cargás vos cada vez.</Text>
+      <Text style={styles.sectionHint}>Es la suma de los ingresos que ya anotaste este mes.</Text>
       <View style={[styles.card, shadow.card]}>
         <View style={styles.incomeRow}>
           <Text style={styles.incomeRowLabel}>Total ingresado</Text>
-          <TextField
-            value={fmtArs(income)}
-            onChangeText={(v) => setMonthlyIncome(currentMonth, parseInt(v.replace(/[^\d]/g, '') || '0', 10))}
-            keyboardType="numeric"
-            align="right"
-            bg={colors.appBg}
-            style={styles.incomeInput}
-          />
+          <Text style={styles.incomeValue}>{fmtArs(income)}</Text>
         </View>
       </View>
 
@@ -214,12 +209,10 @@ const styles = StyleSheet.create({
     fontFamily: 'Nunito_700Bold',
     color: colors.ink,
   },
-  incomeInput: {
-    fontSize: 14,
+  incomeValue: {
+    fontSize: 16,
     fontFamily: 'Nunito_900Black',
-    width: 130,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    color: colors.ink,
   },
   darkCard: {
     backgroundColor: colors.ink,
